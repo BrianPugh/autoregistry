@@ -205,12 +205,26 @@ A failed lookup will result in a ``KeyError``.
    pikachu = Pokemon["pikachu"]()
 
 
+.. _flat_keys:
+
 flat_keys: bool = False
 -----------------------
 With ``flat_keys=True``, a lookup uses the entire string as a single key.
 Names and aliases may contain dots and slashes. They follow the registry's
-``case_sensitive`` setting. Each parent applies its own key rules when
-registering a descendant. See :ref:`Key Splitting` for an example.
+``case_sensitive`` setting. See :ref:`Key Splitting` for an example.
+
+Because the whole string is one key, a flat registry does not resolve nested
+lookups from a single string; chain the lookups instead
+(``registry["parent"]["child"]`` rather than ``registry["parent.child"]``).
+
+Each parent applies its own key rules when registering a descendant, so a key
+containing a dot or slash raises ``InvalidNameError`` if it would also be
+registered to a non-flat ancestor. Set ``flat_keys`` on the root registry, or
+``recursive=False`` on the non-flat ancestor.
+
+Recursively registering a module relies on dotted keys to address submodules,
+so ``flat_keys=True`` with ``recursive=True`` raises ``TypeError`` when
+registering a module.
 
 
 key_attribute: Optional[str] = None
@@ -390,6 +404,7 @@ recursive: bool = True
 ----------------------
 If ``True``, all subclasses will be recursively registered to their parents.
 If registering a ``module``, this means all submodules will be recursively traversed.
+Recursive module registration is not available with :ref:`flat_keys <flat_keys>`.
 
 .. code-block:: python
 

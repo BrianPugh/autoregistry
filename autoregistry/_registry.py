@@ -569,6 +569,12 @@ class RegistryDecorator(Registry, _DictMixin, skip=True):
         if aliases:
             raise ModuleAliasError
 
+        if config.flat_keys and config.recursive:
+            raise TypeError(
+                "flat_keys cannot be combined with recursive module registration: "
+                "submodules are addressed with dotted keys. Set recursive=False."
+            )
+
         try:
             obj_file = obj.__file__
         except AttributeError:

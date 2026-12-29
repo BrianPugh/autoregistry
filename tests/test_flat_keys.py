@@ -103,3 +103,14 @@ def test_root_still_validates_keys_without_a_parent_registry():
 
         class DuplicateAliases(Registry, aliases=["a", "a"]):
             pass
+
+
+def test_flat_keys_module_registration():
+    import fake_module
+
+    with pytest.raises(TypeError, match="flat_keys"):
+        RegistryDecorator(fake_module, flat_keys=True)
+
+    registry = RegistryDecorator(fake_module, flat_keys=True, recursive=False)
+    assert all(not isinstance(value, RegistryDecorator) for value in registry.values())
+    assert len(registry) > 0

@@ -32,7 +32,7 @@ on dots and slashes, then iteratively queried:
 
 Literal keys
 ^^^^^^^^^^^^
-Enable ``flat_keys`` for strings such as domain names or media types.
+Enable :ref:`flat_keys <flat_keys>` for strings such as domain names or media types.
 
 .. code-block:: python
 
@@ -52,3 +52,5 @@ Enable ``flat_keys`` for strings such as domain names or media types.
 
 This setting affects how keys are registered and looked up. Subclasses still
 register with their ancestors according to the ``recursive`` setting.
+A flat registry no longer splits a query string, so nested entries are reached
+by chaining lookups.

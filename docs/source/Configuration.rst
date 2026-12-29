@@ -79,7 +79,7 @@ by configurations like ``strip_suffix``.
 Similarly, directly setting a registry element ``my_registry["myfunction"] = myfunction`` is not subject to naming rules.
 However, values are still subject to the ``overwrite`` configuration and will raise ``KeyCollisionError`` if
 ``name`` or ``aliases`` attempts to overwrite an existing entry while ``overwrite=False``.
-Additionally, ``name`` and ``aliases`` may **not** contain a  ``.`` or a ``/`` due to :ref:`Key Splitting`.
+By default, ``.`` and ``/`` separate path components. Use ``flat_keys=True`` to include them in a name or alias. See :ref:`Key Splitting`.
 
 These parameters are intended to aid developers maintain backwards compatibility as their codebase changes.
 
@@ -201,6 +201,14 @@ A failed lookup will result in a ``KeyError``.
 
    # This will raise a KeyError due to the lowercase "p".
    pikachu = Pokemon["pikachu"]()
+
+
+flat_keys: bool = False
+-----------------------
+With ``flat_keys=True``, a lookup uses the entire string as a single key.
+Names and aliases may contain dots and slashes. They follow the registry's
+``case_sensitive`` setting. Each parent applies its own key rules when
+registering a descendant. See :ref:`Key Splitting` for an example.
 
 
 regex: str = ""

@@ -28,3 +28,27 @@ on dots and slashes, then iteratively queried:
    assert SurfingPikachu == Pokemon["pikachu"]["surfingpikachu"]
    assert SurfingPikachu == Pokemon["pikachu.surfingpikachu"]
    assert SurfingPikachu == Pokemon["pikachu/surfingpikachu"]
+
+
+Literal keys
+^^^^^^^^^^^^
+Enable ``flat_keys`` for strings such as domain names or media types.
+
+.. code-block:: python
+
+   from autoregistry import RegistryDecorator
+
+   handlers = RegistryDecorator(flat_keys=True)
+
+
+   @handlers(name="files.example.org", aliases="archive/v2")
+   async def download(tab, directory):
+       pass
+
+
+   assert handlers["files.example.org"] is download
+   assert handlers.get("archive/v2") is download
+   assert "archive.v2" not in handlers
+
+This setting affects how keys are registered and looked up. Subclasses still
+register with their ancestors according to the ``recursive`` setting.

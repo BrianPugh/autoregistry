@@ -40,6 +40,9 @@ class RegistryConfig:
     # Redirect vanilla methods that would collide with the dict-like interface.
     redirect: bool = True
 
+    # Treat dots and slashes as literal characters in keys.
+    flat_keys: bool = False
+
     def __post_init__(self):
         if self.regex:
             self._regex_validator = re.compile(self.regex)
@@ -62,7 +65,7 @@ class RegistryConfig:
 
     def getitem(self, registry: dict, key: str) -> Any:
         """Key/Value lookup with keysplitting and optional case-insensitivity."""
-        keys = key_split(key)
+        keys = [key] if self.flat_keys else key_split(key)
         for key in keys:
             if not self.case_sensitive:
                 key = key.lower()

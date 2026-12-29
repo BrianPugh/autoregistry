@@ -202,45 +202,48 @@ class _Registry(dict):
                     f"Cannot derive name from a bare {type(obj)}."
                 ) from e
             name = self.config.format(name)
-        elif "." in name or "/" in name:
-            raise InvalidNameError(f'Name "{name}" cannot contain "." or "/".')
 
-        # Validate aliases and massage it into a list.
-        if aliases is None:
-            aliases = []
-        elif isinstance(aliases, str):
+        if isinstance(aliases, str):
             aliases = [aliases]
         else:
-            aliases = list(aliases)
-
-        # Only use ``aliases_set`` to detect "in", don't iterate since order is not preserved.
-        aliases_set = set(aliases)
-        if len(aliases_set) != len(aliases):
-            raise KeyCollisionError("Cannot provide multiple aliases with same name.")
-
-        if name not in aliases_set:
-            # It may be useful to redundantly define ``name`` in ``aliases``.
-            aliases.insert(0, name)
-
-        for alias in aliases:
-            if "." in alias or "/" in alias:
-                raise InvalidNameError(f'Alias "{alias}" cannot contain "." or "/".')
+            aliases = list(aliases) if aliases is not None else []
 
         # Check the whole hierarchy before changing any registry.
-        targets = list(self._registration_targets(root))
-        for registry in targets:
-            if registry.config.overwrite:
-                continue
-            for alias in aliases:
-                if alias in registry and not _is_reimport(registry[alias], obj):
-                    raise KeyCollisionError(
-                        f'"{alias}" already registered to {registry}'
-                    )
-
-        for registry in targets:
+        pending = []
+        for registry in self._registration_targets(root):
             if obj is not registry.cls or registry.config.register_self:
-                for alias in aliases:
-                    registry[alias] = obj
+                keys = registry._registration_keys(obj, name, aliases)
+                pending.append((registry, keys))
+
+        if not pending:
+            # A root class still validates its name and aliases without a parent.
+            self._registration_keys(obj, name, aliases)
+
+        for registry, keys in pending:
+            for key in keys:
+                registry[key] = obj
+
+    def _registration_keys(self, obj: Any, name: str, aliases: List[str]) -> List[str]:
+        """Check the name and aliases against this registry's configuration."""
+        if self.config.flat_keys and not self.config.case_sensitive:
+            name = name.lower()
+            aliases = [alias.lower() for alias in aliases]
+
+        if len(set(aliases)) != len(aliases):
+            raise KeyCollisionError("Cannot provide multiple aliases with same name.")
+
+        # A redundant alias for the primary name is allowed.
+        keys = aliases if name in aliases else [name, *aliases]
+        for key in keys:
+            if not self.config.flat_keys and ("." in key or "/" in key):
+                raise InvalidNameError(f'Key "{key}" cannot contain "." or "/".')
+            if (
+                not self.config.overwrite
+                and key in self
+                and not _is_reimport(self[key], obj)
+            ):
+                raise KeyCollisionError(f'"{key}" already registered to {self}')
+        return keys
 
 
 class _DictMixin:

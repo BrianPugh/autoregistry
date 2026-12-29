@@ -120,3 +120,14 @@ def test_decorator_subclass_can_extend_call() -> None:
 def test_keys_must_be_strings() -> None:
     # Indexing with a non-str key is a static type error.
     Foo[None]  # pyright: ignore
+
+
+async def test_flat_keys_preserve_async_signature() -> None:
+    handlers = RegistryDecorator(flat_keys=True)
+
+    @handlers(name="files.example.org")
+    async def download(path: str) -> int:
+        return len(path)
+
+    assert_type(await download(path="file"), int)
+    await download(other="file")  # pyright: ignore

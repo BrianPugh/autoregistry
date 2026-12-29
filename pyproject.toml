@@ -66,7 +66,9 @@ dev = [
     "mypy>=1.14",
     "ruff>=0.1.0",
     "attrs>=23.1,<27.0",
-    "pydantic>=2.0",
+    # Type checkers only exclude ``PrivateAttr`` from the synthesized ``__init__``
+    # from pydantic 2.8; typesafety/ asserts that behavior. Runtime supports >=2.0.
+    "pydantic>=2.8",
     "sphinx>=4.5,<8.2",
     "sphinx-rtd-theme>=1.0,<3.2",
     "sphinx-copybutton>=0.5.0",

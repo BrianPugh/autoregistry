@@ -8,7 +8,7 @@ self-type overrides on ``RegistryMeta`` survive the combined
 
 from typing import Optional, assert_type
 
-from pydantic import Field
+from pydantic import Field, PrivateAttr
 
 from autoregistry.pydantic import BaseModel
 
@@ -52,3 +52,12 @@ def test_field_aliases_and_defaults() -> None:
     assert_type(recorder.label, str)
     assert_type(recorder.readings, list[float])
     Recorder()  # pyright: ignore
+
+
+def test_private_attributes_are_not_constructor_arguments() -> None:
+    class Cache(BaseModel):
+        size: int
+        _entries: dict[str, int] = PrivateAttr()
+
+    Cache(size=1)
+    Cache(size=1, _entries={})  # pyright: ignore

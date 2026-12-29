@@ -107,28 +107,25 @@ class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
 
         return cls
 
-    # Let type checkers use the constructor generated from each model's fields.
-    if not TYPE_CHECKING:
+    def __call__(cls, *args, **kwargs):  # noqa: N805
+        """Create an instance and ensure Registry methods stay at class level.
 
-        def __call__(cls, *args, **kwargs):  # noqa: N805
-            """Create an instance and ensure Registry methods stay at class level.
+        With proper field cleanup in __new__, DICT_METHODS should only appear in
+        instance __dict__ if the user explicitly defined them as fields. We only
+        remove DICT_METHODS that are callable (actual methods that leaked through),
+        not user field values.
+        """
+        instance = super().__call__(*args, **kwargs)
 
-            With proper field cleanup in __new__, DICT_METHODS should only appear in
-            instance __dict__ if the user explicitly defined them as fields. We only
-            remove DICT_METHODS that are callable (actual methods that leaked through),
-            not user field values.
-            """
-            instance = super().__call__(*args, **kwargs)
+        # Remove any DICT_METHODS that are callable (methods that leaked through)
+        # Keep DICT_METHODS that are user-defined field values (not callable)
+        for method_name in DICT_METHODS:
+            value = instance.__dict__.get(method_name)
+            if value is not None and callable(value):  # pragma: no cover
+                # Safety net: __new__ should prevent this, but we double-check
+                instance.__dict__.pop(method_name, None)
 
-            # Remove any DICT_METHODS that are callable (methods that leaked through)
-            # Keep DICT_METHODS that are user-defined field values (not callable)
-            for method_name in DICT_METHODS:
-                value = instance.__dict__.get(method_name)
-                if value is not None and callable(value):  # pragma: no cover
-                    # Safety net: __new__ should prevent this, but we double-check
-                    instance.__dict__.pop(method_name, None)
-
-            return instance
+        return instance
 
 
 class BaseModel(

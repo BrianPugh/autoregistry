@@ -54,11 +54,10 @@ class RegistryConfig:
         return obj
 
     def update(self, new: Dict[str, Any]) -> None:
-        for key, value in new.items():
-            if hasattr(self, key):
-                setattr(self, key, value)
-            else:
-                raise TypeError(f"Unexpected configuration value {key}={value}")
+        """Validate the changes and rebuild the regex before updating in place."""
+        if new:
+            updated = dataclasses.replace(self, **new)
+            vars(self).update(vars(updated))
 
     def getitem(self, registry: dict, key: str) -> Any:
         """Key/Value lookup with keysplitting and optional case-insensitivity."""

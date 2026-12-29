@@ -12,6 +12,7 @@ from typing import (
     Callable,
     Generator,
     Iterable,
+    List,
     Optional,
     TypeVar,
     Union,
@@ -151,6 +152,24 @@ class _Registry(dict):
 
             yield parent_registry
 
+    def _registration_targets(self, root: bool) -> Generator["_Registry", None, None]:
+        """Visit each receiving registry once, including shared ancestors."""
+        pending: List[_Registry] = [self]
+        seen = set()
+        while pending:
+            registry = pending.pop()
+            if id(registry) in seen:
+                continue
+            seen.add(id(registry))
+            yield registry
+
+            # The initial registration always reaches the direct parents.
+            direct = root and registry is self
+            if registry.cls is not None and (direct or registry.config.recursive):
+                for parent in registry.walk_parent_registries():
+                    if direct or parent.config.recursive:
+                        pending.append(parent)
+
     def register(
         self,
         obj: Any,
@@ -203,33 +222,25 @@ class _Registry(dict):
             # It may be useful to redundantly define ``name`` in ``aliases``.
             aliases.insert(0, name)
 
-        # Validate aliases
         for alias in aliases:
             if "." in alias or "/" in alias:
                 raise InvalidNameError(f'Alias "{alias}" cannot contain "." or "/".')
-            if (
-                not self.config.overwrite
-                and alias in self
-                and not _is_reimport(self[alias], obj)
-            ):
-                raise KeyCollisionError(f'"{alias}" already registered to {self}')
 
-        # Register name and aliases
-        for alias in aliases:
-            # Check if should register self
-            if obj == self.cls:
-                if self.config.register_self:
-                    self[alias] = obj
-            else:
-                self[alias] = obj
+        # Check the whole hierarchy before changing any registry.
+        targets = list(self._registration_targets(root))
+        for registry in targets:
+            if registry.config.overwrite:
+                continue
+            for alias in aliases:
+                if alias in registry and not _is_reimport(registry[alias], obj):
+                    raise KeyCollisionError(
+                        f'"{alias}" already registered to {registry}'
+                    )
 
-        # Register to parents if one of the following conditions are met:
-        #     1. This is the root ``__recursive__`` call.
-        #     2. Both this.recursive is True, and parent.recursive is True.
-        if (root or self.config.recursive) and self.cls is not None:
-            for parent_registry in self.walk_parent_registries():
-                if root or parent_registry.config.recursive:
-                    parent_registry.register(obj, name=name, aliases=aliases)
+        for registry in targets:
+            if obj is not registry.cls or registry.config.register_self:
+                for alias in aliases:
+                    registry[alias] = obj
 
 
 class _DictMixin:

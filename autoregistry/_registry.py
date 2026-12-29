@@ -223,12 +223,11 @@ class _Registry(dict):
             aliases = list(aliases) if aliases is not None else []
 
         # Check the whole hierarchy before changing any registry.
-        targets = list(self._registration_targets(root))
-        pending = []
-        for registry in targets:
-            if obj is not registry.cls or registry.config.register_self:
-                keys = registry._registration_keys(obj, name, aliases)
-                pending.append((registry, keys))
+        pending = [
+            (registry, registry._registration_keys(obj, name, aliases))
+            for registry in self._registration_targets(root)
+            if obj is not registry.cls or registry.config.register_self
+        ]
 
         if not pending:
             # A root class still validates its name and aliases without a parent.
@@ -240,8 +239,8 @@ class _Registry(dict):
 
     def _registration_keys(self, obj: Any, name: str, aliases: List[str]) -> List[str]:
         """Check the name and aliases against this registry's configuration."""
-        # A second parent may require a different attribute than the first.
         config = self.config
+        # Each receiving registry reads its own attribute; parents may differ.
         attribute = config.key_attribute
         if attribute is not None and obj is not self.cls:
             name = _attribute_key(vars(obj), attribute, obj.__name__)

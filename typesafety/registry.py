@@ -131,3 +131,14 @@ async def test_flat_keys_preserve_async_signature() -> None:
 
     assert_type(await download(path="file"), int)
     await download(other="file")  # pyright: ignore
+
+
+def test_class_key_attribute_preserves_lookup_type() -> None:
+    class Document(Registry, key_attribute="kind"):
+        pass
+
+    class Text(Document):
+        kind = "plain"
+
+    assert_type(Document["plain"], type[Document])
+    assert_type(Document.get("plain"), Optional[type[Document]])

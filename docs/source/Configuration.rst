@@ -69,7 +69,7 @@ when instantiating the ``Registry`` object:
 Name Override and Aliases
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 There are two special configuration values: ``name`` and ``aliases``.
-``name`` overrides the auto-derived string to register the class/function under, while
+``name`` overrides the name derived from the class or function name, while
 ``aliases`` registers *additional* string(s) to the class/function, but
 doesn't impact the auto-derived registration key.
 ``aliases`` may be a single string, or a list of strings.
@@ -81,7 +81,8 @@ However, values are still subject to the ``overwrite`` configuration and will ra
 ``name`` or ``aliases`` attempts to overwrite an existing entry while ``overwrite=False``.
 By default, ``.`` and ``/`` separate path components. Use ``flat_keys=True`` to include them in a name or alias. See :ref:`Key Splitting`.
 
-These parameters are intended to aid developers maintain backwards compatibility as their codebase changes.
+When a parent specifies ``key_attribute``, the attribute takes precedence over
+``name``. Extra aliases still work.
 
 Inheritance
 -----------
@@ -209,6 +210,47 @@ With ``flat_keys=True``, a lookup uses the entire string as a single key.
 Names and aliases may contain dots and slashes. They follow the registry's
 ``case_sensitive`` setting. Each parent applies its own key rules when
 registering a descendant. See :ref:`Key Splitting` for an example.
+
+
+key_attribute: Optional[str] = None
+-----------------------------------
+Set ``key_attribute`` on a registry class to use a stable identifier from
+each subclass body. The parent can declare the type without defining a value.
+
+.. code-block:: python
+
+   from typing import ClassVar
+   from autoregistry import Registry
+
+
+   class Reader(Registry, key_attribute="format_id", case_sensitive=True):
+       format_id: ClassVar[str]
+
+
+   class TextReader(Reader):
+       format_id = "TXT"
+
+
+   class MarkdownReader(TextReader):
+       format_id = "MD"
+
+
+   assert Reader["TXT"] is TextReader
+   assert Reader["MD"] is TextReader["MD"] is MarkdownReader
+
+Every subclass, including an abstract subclass, must assign its own key.
+An inherited value or a type annotation alone raises ``KeyError``.
+The key must be a non-empty string. Other values raise ``InvalidNameError``.
+Avoid attribute names such as ``keys`` that the registry redirects to methods.
+With the default
+``overwrite=False``, reusing a key raises ``KeyCollisionError``, even
+if a module is loaded again under another name.
+
+The attribute value bypasses class name transformations such as prefix
+stripping. Lookups respect ``case_sensitive``. Enable ``flat_keys`` to
+allow dots or slashes. Each parent registry uses its own configured
+attribute. If any parent rejects the registration, all registries keep
+their previous entries.
 
 
 regex: str = ""

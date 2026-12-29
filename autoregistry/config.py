@@ -43,6 +43,9 @@ class RegistryConfig:
     # Treat dots and slashes as literal characters in keys.
     flat_keys: bool = False
 
+    # Require each subclass to define its registration key in its own body.
+    key_attribute: Optional[str] = None
+
     def __post_init__(self):
         if self.regex:
             self._regex_validator = re.compile(self.regex)

@@ -13,6 +13,7 @@ from typing import (
     Generator,
     Iterable,
     List,
+    Mapping,
     Optional,
     TypeVar,
     Union,
@@ -47,6 +48,14 @@ DICT_METHODS = (
     "get",
     "clear",
 )
+
+
+def _attribute_key(namespace: Mapping[str, Any], attribute: str) -> str:
+    """Read the key from this class body without falling back to a base class."""
+    key = namespace[attribute]
+    if not isinstance(key, str) or not key:
+        raise InvalidNameError(f"{attribute} must be a non-empty string")
+    return key
 
 
 def _is_reimport(existing_obj: Any, new_obj: Any) -> bool:
@@ -209,23 +218,38 @@ class _Registry(dict):
             aliases = list(aliases) if aliases is not None else []
 
         # Check the whole hierarchy before changing any registry.
+        targets = list(self._registration_targets(root))
+        # Apply each parent's case policy to literal keys, including in mixed
+        # hierarchies. Preserve legacy explicit names when neither option is used.
+        literal_keys = any(
+            target.config.flat_keys or target.config.key_attribute is not None
+            for target in targets
+        )
         pending = []
-        for registry in self._registration_targets(root):
+        for registry in targets:
             if obj is not registry.cls or registry.config.register_self:
-                keys = registry._registration_keys(obj, name, aliases)
+                keys = registry._registration_keys(obj, name, aliases, literal_keys)
                 pending.append((registry, keys))
 
         if not pending:
             # A root class still validates its name and aliases without a parent.
-            self._registration_keys(obj, name, aliases)
+            self._registration_keys(obj, name, aliases, literal_keys)
 
         for registry, keys in pending:
             for key in keys:
                 registry[key] = obj
 
-    def _registration_keys(self, obj: Any, name: str, aliases: List[str]) -> List[str]:
+    def _registration_keys(
+        self, obj: Any, name: str, aliases: List[str], literal_keys: bool
+    ) -> List[str]:
         """Check the name and aliases against this registry's configuration."""
-        if self.config.flat_keys and not self.config.case_sensitive:
+        # A second parent may require a different attribute than the first.
+        config = self.config
+        attribute = config.key_attribute
+        if attribute is not None and obj is not self.cls:
+            name = _attribute_key(vars(obj), attribute)
+
+        if literal_keys and not config.case_sensitive:
             name = name.lower()
             aliases = [alias.lower() for alias in aliases]
 
@@ -235,12 +259,12 @@ class _Registry(dict):
         # A redundant alias for the primary name is allowed.
         keys = aliases if name in aliases else [name, *aliases]
         for key in keys:
-            if not self.config.flat_keys and ("." in key or "/" in key):
+            if not config.flat_keys and ("." in key or "/" in key):
                 raise InvalidNameError(f'Key "{key}" cannot contain "." or "/".')
             if (
-                not self.config.overwrite
+                not config.overwrite
                 and key in self
-                and not _is_reimport(self[key], obj)
+                and (attribute is not None or not _is_reimport(self[key], obj))
             ):
                 raise KeyCollisionError(f'"{key}" already registered to {self}')
         return keys
@@ -370,8 +394,8 @@ class RegistryMeta(ABCMeta, _DictMixin):
         Parameters
         ----------
         name : str or None
-            Register to given ``name`` and skip validation checks.
-            Otherwise, auto-derive name.
+            Override the derived class name. A parent's ``key_attribute``
+            takes precedence over this override.
         aliases : str or list or None
             Additionally, register this class under these string(s).
         skip : bool
@@ -410,6 +434,8 @@ class RegistryMeta(ABCMeta, _DictMixin):
 
         # Derive registry name before updating registry config, since a classes own name is
         # subject to it's parents configuration, not its own.
+        if registry_config.key_attribute is not None:
+            name = _attribute_key(namespace, registry_config.key_attribute)
         registry_name = registry_config.format(cls_name) if name is None else name
 
         registry_config.update(config)

@@ -254,3 +254,23 @@ def test_key_attribute_rejected_for_decorator_registries():
 
     with pytest.raises(TypeError, match="key_attribute"):
         Registry(key_attribute="code")
+
+
+def test_child_of_base_class_does_not_need_a_key():
+    class Base(Registry, base=True, key_attribute="code"):
+        pass
+
+    class Family(Base):
+        pass
+
+    class Member(Family):
+        code = "member"
+
+    assert list(Family) == ["member"]
+
+    with pytest.raises(CannotDeriveNameError, match="Missing"):
+
+        class Missing(Family):
+            pass
+
+    assert list(Family) == ["member"]

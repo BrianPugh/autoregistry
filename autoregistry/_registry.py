@@ -431,8 +431,10 @@ class RegistryMeta(ABCMeta, _DictMixin):
 
         # Derive registry name before updating registry config, since a classes own name is
         # subject to it's parents configuration, not its own.
+        # A missing attribute is reported during registration, so classes that
+        # are never registered (``skip=True``, children of a base class) are exempt.
         key_attribute = registry_config.key_attribute
-        if key_attribute is not None and not (skip and key_attribute not in namespace):
+        if key_attribute is not None and key_attribute in namespace:
             name = _attribute_key(namespace, key_attribute, cls_name)
         registry_name = registry_config.format(cls_name) if name is None else name
 

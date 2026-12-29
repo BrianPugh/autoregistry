@@ -1,7 +1,7 @@
 import pytest
 from common import construct_pokemon_classes
 
-from autoregistry import InvalidNameError, Registry
+from autoregistry import InvalidNameError, Registry, RegistryDecorator
 
 
 def test_typo():
@@ -21,6 +21,36 @@ def test_case_sensitive():
     assert Pokemon["Charmander"] == Charmander
     with pytest.raises(KeyError):
         Pokemon["CHARMANDER"]
+
+
+def test_explicit_name_and_aliases_follow_case_sensitivity():
+    class Pokemon(Registry):
+        pass
+
+    class Sensitive(Registry, case_sensitive=True):
+        pass
+
+    class Ekans(Pokemon, name="Snake", aliases=["Serpent"]):
+        pass
+
+    class Arbok(Pokemon, Sensitive, name="Cobra"):
+        pass
+
+    assert list(Pokemon) == ["snake", "serpent", "cobra"]
+    assert Pokemon["Snake"] is Pokemon["SERPENT"] is Ekans
+    assert Pokemon["Cobra"] is Arbok
+    assert list(Sensitive) == ["Cobra"]
+
+
+def test_setitem_follows_case_sensitivity():
+    registry = RegistryDecorator()
+
+    def foo():
+        pass
+
+    registry["Foo"] = foo
+    assert list(registry) == ["foo"]
+    assert registry["FOO"] is foo
 
 
 def test_prefix_no_strip():

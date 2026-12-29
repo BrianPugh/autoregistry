@@ -76,6 +76,7 @@ doesn't impact the auto-derived registration key.
 
 ``name`` and ``aliases`` values are **not** subject to configured naming rules and will **not** be modified
 by configurations like ``strip_suffix``.
+They do follow ``case_sensitive``: in a case-insensitive registry they are stored lowercase, like derived names.
 Similarly, directly setting a registry element ``my_registry["myfunction"] = myfunction`` is not subject to naming rules.
 However, values are still subject to the ``overwrite`` configuration and will raise ``KeyCollisionError`` if
 ``name`` or ``aliases`` attempts to overwrite an existing entry while ``overwrite=False``.

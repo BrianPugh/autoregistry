@@ -219,29 +219,21 @@ class _Registry(dict):
 
         # Check the whole hierarchy before changing any registry.
         targets = list(self._registration_targets(root))
-        # Apply each parent's case policy to literal keys, including in mixed
-        # hierarchies. Preserve legacy explicit names when neither option is used.
-        literal_keys = any(
-            target.config.flat_keys or target.config.key_attribute is not None
-            for target in targets
-        )
         pending = []
         for registry in targets:
             if obj is not registry.cls or registry.config.register_self:
-                keys = registry._registration_keys(obj, name, aliases, literal_keys)
+                keys = registry._registration_keys(obj, name, aliases)
                 pending.append((registry, keys))
 
         if not pending:
             # A root class still validates its name and aliases without a parent.
-            self._registration_keys(obj, name, aliases, literal_keys)
+            self._registration_keys(obj, name, aliases)
 
         for registry, keys in pending:
             for key in keys:
                 registry[key] = obj
 
-    def _registration_keys(
-        self, obj: Any, name: str, aliases: List[str], literal_keys: bool
-    ) -> List[str]:
+    def _registration_keys(self, obj: Any, name: str, aliases: List[str]) -> List[str]:
         """Check the name and aliases against this registry's configuration."""
         # A second parent may require a different attribute than the first.
         config = self.config
@@ -249,7 +241,7 @@ class _Registry(dict):
         if attribute is not None and obj is not self.cls:
             name = _attribute_key(vars(obj), attribute)
 
-        if literal_keys and not config.case_sensitive:
+        if not config.case_sensitive:
             name = name.lower()
             aliases = [alias.lower() for alias in aliases]
 

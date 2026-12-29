@@ -1,5 +1,5 @@
 import warnings
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel as PydanticBaseModel
 from pydantic import Field, PrivateAttr
@@ -135,6 +135,13 @@ class BaseModel(
     base=True,  # type: ignore[call-arg]
 ):
     """Base class combining Pydantic's BaseModel with AutoRegistry."""
+
+    if TYPE_CHECKING:
+        # The metaclass's ``dataclass_transform`` would otherwise synthesize a
+        # field-less ``__init__`` here, rejecting ``super().__init__(**data)``
+        # calls from subclasses that define their own ``__init__``.
+        def __init__(self, /, **data: Any) -> None:
+            ...
 
 
 # Remove DICT_METHODS from autoregistry's BaseModel's annotations and model_fields.

@@ -42,8 +42,7 @@ This gives you both AutoRegistry and Pydantic features:
 Type Checking
 ^^^^^^^^^^^^^
 
-Static type checkers validate constructor arguments against a model's fields, the same as
-they do for a plain pydantic model. AutoRegistry runs on ``pydantic>=2.0``, but accurate
+Static type checkers validate constructor arguments against a model's fields. AutoRegistry runs on ``pydantic>=2.0``, but accurate
 constructor typing for models that declare ``PrivateAttr`` fields requires ``pydantic>=2.8``;
 on older releases a type checker reports private attributes as constructor arguments.
 

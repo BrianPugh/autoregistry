@@ -6,7 +6,7 @@ self-type overrides on ``RegistryMeta`` survive the combined
 ``PydanticRegistryMeta`` metaclass.
 """
 
-from typing import Optional, assert_type
+from typing import Any, Optional, assert_type
 
 from pydantic import Field, PrivateAttr
 
@@ -61,3 +61,13 @@ def test_private_attributes_are_not_constructor_arguments() -> None:
 
     Cache(size=1)
     Cache(size=1, _entries={})  # pyright: ignore
+
+
+def test_custom_init_can_forward_fields() -> None:
+    class Probe(BaseModel):
+        depth: int
+
+        def __init__(self, depth: int, **data: Any) -> None:
+            super().__init__(depth=depth, **data)
+
+    assert_type(Probe(3).depth, int)

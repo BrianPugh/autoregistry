@@ -4,7 +4,14 @@ from typing import ClassVar
 import pytest
 from attrs import frozen
 
-from autoregistry import InvalidNameError, KeyCollisionError, Registry, RegistryMeta
+from autoregistry import (
+    CannotDeriveNameError,
+    InvalidNameError,
+    KeyCollisionError,
+    Registry,
+    RegistryDecorator,
+    RegistryMeta,
+)
 
 
 def test_key_attribute_with_abstract_base():
@@ -40,17 +47,17 @@ def test_every_subclass_must_define_its_own_key():
     class Parent(Base):
         code = "parent"
 
-    with pytest.raises(KeyError, match="code"):
+    with pytest.raises(CannotDeriveNameError, match="code"):
 
         class Missing(Base):
             pass
 
-    with pytest.raises(KeyError, match="code"):
+    with pytest.raises(CannotDeriveNameError, match="code"):
 
         class Inherited(Parent, name="override"):
             pass
 
-    with pytest.raises(KeyError, match="code"):
+    with pytest.raises(CannotDeriveNameError, match="code"):
 
         class Annotation(Parent):
             code: ClassVar[str]
@@ -123,7 +130,7 @@ def test_key_attribute_in_second_parent():
     class Keyed(Registry, key_attribute="code"):
         pass
 
-    with pytest.raises(KeyError, match="code"):
+    with pytest.raises(CannotDeriveNameError, match="code"):
 
         class Missing(Plain, Keyed):
             pass
@@ -220,3 +227,30 @@ def test_key_attribute_conflicting_with_registry_method():
             keys = "item"
 
     assert not list(Base)
+
+
+def test_skipped_class_does_not_need_a_key():
+    class Base(Registry, key_attribute="code"):
+        pass
+
+    class Abstract(Base, skip=True):
+        pass
+
+    class Concrete(Abstract):
+        code = "concrete"
+
+    assert list(Base) == ["concrete"]
+    assert Abstract["concrete"] is Concrete
+
+    with pytest.raises(CannotDeriveNameError, match="Missing"):
+
+        class Missing(Abstract):
+            pass
+
+
+def test_key_attribute_rejected_for_decorator_registries():
+    with pytest.raises(TypeError, match="key_attribute"):
+        RegistryDecorator(key_attribute="code")
+
+    with pytest.raises(TypeError, match="key_attribute"):
+        Registry(key_attribute="code")

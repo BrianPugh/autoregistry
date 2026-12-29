@@ -50,9 +50,14 @@ DICT_METHODS = (
 )
 
 
-def _attribute_key(namespace: Mapping[str, Any], attribute: str) -> str:
+def _attribute_key(namespace: Mapping[str, Any], attribute: str, owner: str) -> str:
     """Read the key from this class body without falling back to a base class."""
-    key = namespace[attribute]
+    try:
+        key = namespace[attribute]
+    except KeyError:
+        raise CannotDeriveNameError(
+            f'{owner} must define "{attribute}" in its own class body.'
+        ) from None
     if not isinstance(key, str) or not key:
         raise InvalidNameError(f"{attribute} must be a non-empty string")
     return key
@@ -239,7 +244,7 @@ class _Registry(dict):
         config = self.config
         attribute = config.key_attribute
         if attribute is not None and obj is not self.cls:
-            name = _attribute_key(vars(obj), attribute)
+            name = _attribute_key(vars(obj), attribute, obj.__name__)
 
         if not config.case_sensitive:
             name = name.lower()
@@ -426,8 +431,9 @@ class RegistryMeta(ABCMeta, _DictMixin):
 
         # Derive registry name before updating registry config, since a classes own name is
         # subject to it's parents configuration, not its own.
-        if registry_config.key_attribute is not None:
-            name = _attribute_key(namespace, registry_config.key_attribute)
+        key_attribute = registry_config.key_attribute
+        if key_attribute is not None and not (skip and key_attribute not in namespace):
+            name = _attribute_key(namespace, key_attribute, cls_name)
         registry_name = registry_config.format(cls_name) if name is None else name
 
         registry_config.update(config)
@@ -500,6 +506,11 @@ class RegistryDecorator(Registry, _DictMixin, skip=True):
         **config,
     ):
         """Create a Registry for decorating."""
+        if config.get("key_attribute") is not None:
+            raise TypeError(
+                "key_attribute reads a key from a class body, so it is only "
+                "supported on Registry classes."
+            )
         # overwrite the registry data so its independent
         # of the Registry object.
         self.__registry__ = _Registry(RegistryConfig(**config))

@@ -239,8 +239,10 @@ each subclass body. The parent can declare the type without defining a value.
    assert Reader["TXT"] is TextReader
    assert Reader["MD"] is TextReader["MD"] is MarkdownReader
 
-Every subclass, including an abstract subclass, must assign its own key.
-An inherited value or a type annotation alone raises ``KeyError``.
+Every registered subclass, including an abstract subclass, must assign its own key.
+An inherited value or a type annotation alone raises ``CannotDeriveNameError``.
+A subclass declared with ``skip=True`` is not registered and does not need a key.
+``key_attribute`` applies to class registries only; a decorator registry raises ``TypeError``.
 The key must be a non-empty string. Other values raise ``InvalidNameError``.
 Avoid attribute names such as ``keys`` that the registry redirects to methods.
 With the default

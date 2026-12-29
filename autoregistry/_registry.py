@@ -323,14 +323,17 @@ class RegistryMeta(ABCMeta, _DictMixin):
         def items(cls: "type[_T]") -> "Generator[tuple[str, type[_T]], None, None]":
             ...
 
-        # ``get`` mirrors ``__getitem__``: class-mode lookups yield registered
-        # subclasses. A ``str`` default is itself looked up at runtime (fallback
-        # key), which the ``Union[type[_T], _D]`` return already covers.
+        # A string default is a fallback key. Both lookups return a registered
+        # subclass, and missing both keys raises KeyError.
         # mypy rejects the ``cls``-typed overloads as an override of
         # ``_DictMixin.get`` (it binds ``type[_T]`` to ``type[Never]``), even
         # though the equivalent non-overloaded self-types above pass.
         @overload  # type: ignore[override]
         def get(cls: "type[_T]", key: str) -> "Optional[type[_T]]":
+            ...
+
+        @overload
+        def get(cls: "type[_T]", key: str, default: str) -> "type[_T]":
             ...
 
         @overload

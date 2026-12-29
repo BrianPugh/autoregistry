@@ -46,9 +46,8 @@ def test_class_mode_get_mirrors_getitem() -> None:
     # values are subclasses of the registry class.
     assert_type(Foo.get("bar"), Optional[type[Foo]])
     assert_type(Foo.get("bar", 5), Union[type[Foo], int])
-    # A ``str`` default is itself looked up as a fallback key at runtime; the
-    # union return covers both outcomes.
-    assert_type(Foo.get("bar", "fallback"), Union[type[Foo], str])
+    # A string default names a fallback key. Either lookup returns a class.
+    assert_type(Foo.get("bar", "fallback"), type[Foo])
 
 
 def test_decorator_interface_via_cast() -> None:

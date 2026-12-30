@@ -42,9 +42,13 @@ This gives you both AutoRegistry and Pydantic features:
 Type Checking
 ^^^^^^^^^^^^^
 
-Static type checkers validate constructor arguments against a model's fields. AutoRegistry runs on ``pydantic>=2.0``, but accurate
-constructor typing for models that declare ``PrivateAttr`` fields requires ``pydantic>=2.8``;
-on older releases a type checker reports private attributes as constructor arguments.
+Pyright validates constructor arguments against a model's fields, as it does for a plain pydantic model.
+Mypy does so when pydantic's mypy plugin (``plugins = pydantic.mypy``) is enabled; without the plugin, mypy
+accepts any keyword arguments.
+
+AutoRegistry runs on ``pydantic>=2.0``, but accurate constructor typing in pyright for models that declare
+``PrivateAttr`` fields requires ``pydantic>=2.8``; on older releases pyright reports private attributes as
+constructor arguments.
 
 Configuration Options
 ^^^^^^^^^^^^^^^^^^^^^

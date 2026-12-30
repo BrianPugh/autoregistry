@@ -35,7 +35,17 @@ def _remove_model_field(cls, field_name):
         cls.__pydantic_fields__.pop(field_name, None)
 
 
-@dataclass_transform(kw_only_default=True, field_specifiers=(Field, PrivateAttr))
+# mypy only honors ``dataclass_transform`` when it is referenced by its canonical
+# name, so this alias applies the transform for pyright while hiding it from mypy.
+# pydantic's mypy plugin only neutralizes the transform on pydantic's own
+# ``ModelMetaclass``; one visible on a subclass would override the plugin's
+# constructor and reject valid calls (``validation_alias``, ``extra="allow"``, ...).
+_pyright_dataclass_transform = dataclass_transform
+
+
+@_pyright_dataclass_transform(
+    kw_only_default=True, field_specifiers=(Field, PrivateAttr)
+)
 class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
     """Metaclass that combines Pydantic's ModelMetaclass with AutoRegistry's RegistryMeta."""
 

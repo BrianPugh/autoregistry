@@ -39,13 +39,6 @@ This gives you both AutoRegistry and Pydantic features:
    >>> pikachu.health
    100
 
-Type Checking
-^^^^^^^^^^^^^
-
-Pyright validates constructor arguments against a model's fields, as it does for a plain pydantic model.
-Mypy does so when pydantic's mypy plugin (``plugins = pydantic.mypy``) is enabled; without the plugin, mypy
-accepts any keyword arguments.
-
 Configuration Options
 ^^^^^^^^^^^^^^^^^^^^^
 

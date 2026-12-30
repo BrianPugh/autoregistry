@@ -80,6 +80,9 @@ def test_defaults_get():
     assert Pokemon.get("foo") is None
     assert Pokemon.get("foo", "charmander") == Charmander
     assert Pokemon.get("foo", Charmander) == Charmander
+    assert Pokemon.get("charmander", "missing") is Charmander
+    with pytest.raises(KeyError):
+        Pokemon.get("foo", "missing")
 
 
 def test_classes_setitem_exception():

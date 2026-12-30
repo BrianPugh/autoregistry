@@ -83,6 +83,7 @@ def test_registry_lookup_with_custom_values():
 
     # Create via registry lookup
     CarClass = Vehicle["car"]
+    assert CarClass is Car
     car = CarClass()
     assert car.wheels == 4
     assert car.engine == "V6"
@@ -110,7 +111,7 @@ def test_pydantic_validation():
 
     # Invalid type should raise ValidationError
     with pytest.raises(ValidationError):
-        Laptop(name="Dell", price="not a number")
+        Laptop(name="Dell", price="not a number")  # pyright: ignore[reportArgumentType]
 
 
 def test_no_registry_methods_in_instance_dict():

@@ -1,9 +1,11 @@
 import warnings
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel as PydanticBaseModel
+from pydantic import Field, PrivateAttr
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
+from typing_extensions import dataclass_transform
 
 from ._registry import DICT_METHODS, Registry, RegistryMeta
 
@@ -33,6 +35,17 @@ def _remove_model_field(cls, field_name):
         cls.__pydantic_fields__.pop(field_name, None)
 
 
+# mypy only honors ``dataclass_transform`` when it is referenced by its canonical
+# name, so this alias applies the transform for pyright while hiding it from mypy.
+# pydantic's mypy plugin only neutralizes the transform on pydantic's own
+# ``ModelMetaclass``; one visible on a subclass would override the plugin's
+# constructor and reject valid calls (``validation_alias``, ``extra="allow"``, ...).
+_pyright_dataclass_transform = dataclass_transform
+
+
+@_pyright_dataclass_transform(
+    kw_only_default=True, field_specifiers=(Field, PrivateAttr)
+)
 class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
     """Metaclass that combines Pydantic's ModelMetaclass with AutoRegistry's RegistryMeta."""
 
@@ -132,6 +145,13 @@ class BaseModel(
     base=True,  # type: ignore[call-arg]
 ):
     """Base class combining Pydantic's BaseModel with AutoRegistry."""
+
+    if TYPE_CHECKING:
+        # The metaclass's ``dataclass_transform`` would otherwise synthesize a
+        # field-less ``__init__`` here, rejecting ``super().__init__(**data)``
+        # calls from subclasses that define their own ``__init__``.
+        def __init__(self, /, **data: Any) -> None:
+            ...
 
 
 # Remove DICT_METHODS from autoregistry's BaseModel's annotations and model_fields.

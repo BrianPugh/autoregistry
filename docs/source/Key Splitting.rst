@@ -32,13 +32,13 @@ on dots and slashes, then iteratively queried:
 
 Literal keys
 ^^^^^^^^^^^^
-Enable :ref:`flat_keys <flat_keys>` for strings such as domain names or media types.
+Set :ref:`split_keys=False <split_keys>` for strings such as domain names or media types.
 
 .. code-block:: python
 
    from autoregistry import RegistryDecorator
 
-   handlers = RegistryDecorator(flat_keys=True)
+   handlers = RegistryDecorator(split_keys=False)
 
 
    @handlers(name="files.example.org", aliases="archive/v2")
@@ -52,5 +52,5 @@ Enable :ref:`flat_keys <flat_keys>` for strings such as domain names or media ty
 
 This setting affects how keys are registered and looked up. Subclasses still
 register with their ancestors according to the ``recursive`` setting.
-A flat registry no longer splits a query string, so nested entries are reached
+Such a registry no longer splits a query string, so nested entries are reached
 by chaining lookups.

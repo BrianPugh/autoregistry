@@ -255,7 +255,7 @@ class _Registry(dict):
         # A redundant alias for the primary name is allowed.
         keys = aliases if name in aliases else [name, *aliases]
         for key in keys:
-            if not config.flat_keys and ("." in key or "/" in key):
+            if config.split_keys and ("." in key or "/" in key):
                 raise InvalidNameError(f'Key "{key}" cannot contain "." or "/".')
             if (
                 not config.overwrite
@@ -570,9 +570,9 @@ class RegistryDecorator(Registry, _DictMixin, skip=True):
         if aliases:
             raise ModuleAliasError
 
-        if config.flat_keys and config.recursive:
+        if not config.split_keys and config.recursive:
             raise TypeError(
-                "flat_keys cannot be combined with recursive module registration: "
+                "split_keys=False cannot be combined with recursive module registration: "
                 "submodules are addressed with dotted keys. Set recursive=False."
             )
 

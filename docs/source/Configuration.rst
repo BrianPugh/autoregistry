@@ -80,7 +80,7 @@ Similarly, directly setting a registry element ``my_registry["myfunction"] = myf
 All three do follow ``case_sensitive``: in a case-insensitive registry they are stored lowercase, like derived names.
 However, values are still subject to the ``overwrite`` configuration and will raise ``KeyCollisionError`` if
 ``name`` or ``aliases`` attempts to overwrite an existing entry while ``overwrite=False``.
-By default, ``.`` and ``/`` separate path components. Use ``flat_keys=True`` to include them in a name or alias. See :ref:`Key Splitting`.
+By default, ``.`` and ``/`` separate path components. Use ``split_keys=False`` to include them in a name or alias. See :ref:`Key Splitting`.
 
 When a parent specifies ``key_attribute``, the attribute takes precedence over
 ``name``. Extra aliases still work.
@@ -205,25 +205,26 @@ A failed lookup will result in a ``KeyError``.
    pikachu = Pokemon["pikachu"]()
 
 
-.. _flat_keys:
+.. _split_keys:
 
-flat_keys: bool = False
+split_keys: bool = True
 -----------------------
-With ``flat_keys=True``, a lookup uses the entire string as a single key.
-Names and aliases may contain dots and slashes. They follow the registry's
+If ``True``, a lookup string is split on ``.`` and ``/`` to traverse nested registries.
+With ``split_keys=False``, a lookup uses the entire string as a single key, and
+names and aliases may contain dots and slashes. They follow the registry's
 ``case_sensitive`` setting. See :ref:`Key Splitting` for an example.
 
-Because the whole string is one key, a flat registry does not resolve nested
+Because the whole string is one key, such a registry does not resolve nested
 lookups from a single string; chain the lookups instead
 (``registry["parent"]["child"]`` rather than ``registry["parent.child"]``).
 
 Each parent applies its own key rules when registering a descendant, so a key
 containing a dot or slash raises ``InvalidNameError`` if it would also be
-registered to a non-flat ancestor. Set ``flat_keys`` on the root registry, or
-``recursive=False`` on the non-flat ancestor.
+registered to an ancestor that splits keys. Set ``split_keys=False`` on the root
+registry, or ``recursive=False`` on that ancestor.
 
 Recursively registering a module relies on dotted keys to address submodules,
-so ``flat_keys=True`` with ``recursive=True`` raises ``TypeError`` when
+so ``split_keys=False`` with ``recursive=True`` raises ``TypeError`` when
 registering a module.
 
 
@@ -264,7 +265,7 @@ With the default
 if a module is loaded again under another name.
 
 The attribute value bypasses class name transformations such as prefix
-stripping. Lookups respect ``case_sensitive``. Enable ``flat_keys`` to
+stripping. Lookups respect ``case_sensitive``. Set ``split_keys=False`` to
 allow dots or slashes. Each parent registry uses its own configured
 attribute. If any parent rejects the registration, all registries keep
 their previous entries.
@@ -404,7 +405,7 @@ recursive: bool = True
 ----------------------
 If ``True``, all subclasses will be recursively registered to their parents.
 If registering a ``module``, this means all submodules will be recursively traversed.
-Recursive module registration is not available with :ref:`flat_keys <flat_keys>`.
+Recursive module registration is not available with :ref:`split_keys=False <split_keys>`.
 
 .. code-block:: python
 

@@ -10,8 +10,8 @@ from autoregistry import (
 )
 
 
-def test_flat_async_handler():
-    hosts = RegistryDecorator(flat_keys=True)
+def test_unsplit_async_handler():
+    hosts = RegistryDecorator(split_keys=False)
 
     @hosts(name="Drive.Example.com", aliases=["cdn.example.com", "archive/v2"])
     async def download(tab, mod_dir):
@@ -26,8 +26,8 @@ def test_flat_async_handler():
     assert "drive" not in hosts
 
 
-def test_flat_key_collisions():
-    items = RegistryDecorator(flat_keys=True)
+def test_unsplit_key_collisions():
+    items = RegistryDecorator(split_keys=False)
     items["files.example"] = object()
     original = items["files.example"]
     with pytest.raises(KeyCollisionError):
@@ -39,8 +39,8 @@ def test_flat_key_collisions():
     assert dict(items.items()) == {"files.example": original}
 
 
-def test_case_sensitive_flat_keys():
-    items = RegistryDecorator(flat_keys=True, case_sensitive=True)
+def test_case_sensitive_unsplit_keys():
+    items = RegistryDecorator(split_keys=False, case_sensitive=True)
     items["A.B"] = 1
     items["a.b"] = 2
     assert items["A.B"] == 1
@@ -48,8 +48,8 @@ def test_case_sensitive_flat_keys():
     assert "A/b" not in items
 
 
-def test_flat_keys_preserve_recursive_registration():
-    class Files(Registry, flat_keys=True):
+def test_unsplit_keys_preserve_recursive_registration():
+    class Files(Registry, split_keys=False):
         pass
 
     class Local(Files, name="disk/v1"):
@@ -67,7 +67,7 @@ def test_each_parent_checks_its_own_key_format():
     class Paths(Registry):
         pass
 
-    class Flat(Paths, flat_keys=True):
+    class Flat(Paths, split_keys=False):
         pass
 
     with pytest.raises(InvalidNameError):
@@ -79,11 +79,11 @@ def test_each_parent_checks_its_own_key_format():
     assert list(Paths) == ["flat"]
 
 
-def test_flat_parent_accepts_child_with_hierarchical_keys():
-    class Flat(Registry, flat_keys=True, recursive=False):
+def test_unsplit_parent_accepts_child_with_hierarchical_keys():
+    class Flat(Registry, split_keys=False, recursive=False):
         pass
 
-    class Nested(Flat, name="api/v1", flat_keys=False):
+    class Nested(Flat, name="api/v1", split_keys=True):
         pass
 
     class Resource(Nested):
@@ -105,12 +105,12 @@ def test_root_still_validates_keys_without_a_parent_registry():
             pass
 
 
-def test_flat_keys_module_registration():
+def test_unsplit_keys_module_registration():
     import fake_module
 
-    with pytest.raises(TypeError, match="flat_keys"):
-        RegistryDecorator(fake_module, flat_keys=True)
+    with pytest.raises(TypeError, match="split_keys"):
+        RegistryDecorator(fake_module, split_keys=False)
 
-    registry = RegistryDecorator(fake_module, flat_keys=True, recursive=False)
+    registry = RegistryDecorator(fake_module, split_keys=False, recursive=False)
     assert all(not isinstance(value, RegistryDecorator) for value in registry.values())
     assert len(registry) > 0

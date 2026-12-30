@@ -122,8 +122,8 @@ def test_keys_must_be_strings() -> None:
     Foo[None]  # pyright: ignore
 
 
-async def test_flat_keys_preserve_async_signature() -> None:
-    handlers = RegistryDecorator(flat_keys=True)
+async def test_unsplit_keys_preserve_async_signature() -> None:
+    handlers = RegistryDecorator(split_keys=False)
 
     @handlers(name="files.example.org")
     async def download(path: str) -> int:

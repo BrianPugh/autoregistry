@@ -72,7 +72,7 @@ def test_every_subclass_must_define_its_own_key():
 
 
 def test_key_attribute_uses_literal_values_and_aliases():
-    class Site(Registry, key_attribute="code", flat_keys=True, prefix="Web"):
+    class Site(Registry, key_attribute="code", split_keys=False, prefix="Web"):
         pass
 
     class Example(Site, name="ignored", aliases="CDN/Files"):

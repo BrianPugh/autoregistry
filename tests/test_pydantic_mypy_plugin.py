@@ -1,7 +1,7 @@
 import pytest
 
 mypy_api = pytest.importorskip("mypy.api")
-pytest.importorskip("pydantic.mypy")
+pydantic = pytest.importorskip("pydantic")
 
 SOURCE = """
 from typing import Dict
@@ -39,7 +39,11 @@ def test_pydantic_mypy_plugin_controls_model_constructors(tmp_path):
     constructor would replace the plugin's and reject these calls.
     """
     source = tmp_path / "models.py"
-    source.write_text(SOURCE)
+    program = SOURCE
+    if pydantic.VERSION.startswith("2.10."):
+        # The mypy plugin gained validation_alias support in Pydantic 2.11.
+        program = program.replace("validation_alias=", "alias=")
+    source.write_text(program)
     config = tmp_path / "mypy.ini"
     config.write_text("[mypy]\nplugins = pydantic.mypy\nwarn_unused_ignores = True\n")
 

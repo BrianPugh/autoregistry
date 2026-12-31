@@ -28,6 +28,17 @@ jobs:
         run: uv sync --all-extras
       - uses: pre-commit/action@v3.0.1
 
+  minimum-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.8"
+          enable-cache: true
+      - name: Test minimum direct dependencies
+        run: uv run --resolution lowest-direct --all-extras pytest
+
   test:
     timeout-minutes: 45
     defaults:

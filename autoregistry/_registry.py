@@ -226,7 +226,10 @@ class _Registry(dict):
         pending = [
             (registry, registry._registration_keys(obj, name, aliases))
             for registry in self._registration_targets(root)
-            if obj is not registry.cls or registry.config.register_self
+            # A decorator registry has no owning class to skip.
+            if registry.cls is None
+            or obj is not registry.cls
+            or registry.config.register_self
         ]
 
         if not pending:

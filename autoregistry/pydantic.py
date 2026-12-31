@@ -1,5 +1,5 @@
 import warnings
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Tuple, Type, TypeVar, Union
 
 from pydantic import BaseModel as PydanticBaseModel
 from pydantic import Field, PrivateAttr
@@ -8,6 +8,8 @@ from pydantic_core import PydanticUndefined
 from typing_extensions import dataclass_transform
 
 from ._registry import DICT_METHODS, Registry, RegistryMeta
+
+_Model = TypeVar("_Model")
 
 if TYPE_CHECKING:
     # ``type(PydanticBaseModel)`` is opaque to static type checkers (mypy
@@ -49,6 +51,21 @@ _pyright_dataclass_transform = dataclass_transform
 class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
     """Metaclass that combines Pydantic's ModelMetaclass with AutoRegistry's RegistryMeta."""
 
+    if TYPE_CHECKING:
+
+        def __getitem__(
+            cls: Type[_Model], key: Union[str, type, Tuple[type, ...]]  # noqa: N805
+        ) -> Type[_Model]:
+            ...
+
+    else:
+
+        def __getitem__(cls, key):  # noqa: N805
+            # Metaclass subscripting precedes a model's __class_getitem__.
+            if isinstance(key, str):
+                return super().__getitem__(key)
+            return cls.__class_getitem__(key)
+
     def __new__(mcs, cls_name, bases, namespace, **kwargs):  # noqa: N804
         """
         Clean up DICT_METHODS from Pydantic model_fields.
@@ -61,6 +78,12 @@ class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
         explicitly defined a field with that name (in which case we keep it
         but fix the annotation to use the user's type, not the method type).
         """
+        # Pydantic creates a temporary subclass for Model[T]. Only explicit
+        # subclasses should appear in the registry.
+        if kwargs.get("__pydantic_generic_metadata__") is not None:
+            kwargs["skip"] = True
+            kwargs["name"] = cls_name
+
         # Save user's explicit field annotations and default values before super().__new__()
         # (RegistryMeta will wrap defaults in MethodDescriptor, so we need originals)
         if "__annotate_func__" in namespace:

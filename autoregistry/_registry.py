@@ -12,6 +12,8 @@ from typing import (
     Callable,
     Generator,
     Iterable,
+    List,
+    Mapping,
     Optional,
     TypeVar,
     Union,
@@ -46,6 +48,19 @@ DICT_METHODS = (
     "get",
     "clear",
 )
+
+
+def _attribute_key(namespace: Mapping[str, Any], attribute: str, owner: str) -> str:
+    """Read the key from this class body without falling back to a base class."""
+    try:
+        key = namespace[attribute]
+    except KeyError:
+        raise CannotDeriveNameError(
+            f'{owner} must define "{attribute}" in its own class body.'
+        ) from None
+    if not isinstance(key, str) or not key:
+        raise InvalidNameError(f"{attribute} must be a non-empty string")
+    return key
 
 
 def _is_reimport(existing_obj: Any, new_obj: Any) -> bool:
@@ -151,6 +166,24 @@ class _Registry(dict):
 
             yield parent_registry
 
+    def _registration_targets(self, root: bool) -> Generator["_Registry", None, None]:
+        """Visit each receiving registry once, including shared ancestors."""
+        pending: List[_Registry] = [self]
+        seen = set()
+        while pending:
+            registry = pending.pop()
+            if id(registry) in seen:
+                continue
+            seen.add(id(registry))
+            yield registry
+
+            # The initial registration always reaches the direct parents.
+            direct = root and registry is self
+            if registry.cls is not None and (direct or registry.config.recursive):
+                for parent in registry.walk_parent_registries():
+                    if direct or parent.config.recursive:
+                        pending.append(parent)
+
     def register(
         self,
         obj: Any,
@@ -183,53 +216,54 @@ class _Registry(dict):
                     f"Cannot derive name from a bare {type(obj)}."
                 ) from e
             name = self.config.format(name)
-        elif "." in name or "/" in name:
-            raise InvalidNameError(f'Name "{name}" cannot contain "." or "/".')
 
-        # Validate aliases and massage it into a list.
-        if aliases is None:
-            aliases = []
-        elif isinstance(aliases, str):
+        if isinstance(aliases, str):
             aliases = [aliases]
         else:
-            aliases = list(aliases)
+            aliases = list(aliases) if aliases is not None else []
 
-        # Only use ``aliases_set`` to detect "in", don't iterate since order is not preserved.
-        aliases_set = set(aliases)
-        if len(aliases_set) != len(aliases):
+        # Check the whole hierarchy before changing any registry.
+        pending = [
+            (registry, registry._registration_keys(obj, name, aliases))
+            for registry in self._registration_targets(root)
+            if obj is not registry.cls or registry.config.register_self
+        ]
+
+        if not pending:
+            # A root class still validates its name and aliases without a parent.
+            self._registration_keys(obj, name, aliases)
+
+        for registry, keys in pending:
+            for key in keys:
+                registry[key] = obj
+
+    def _registration_keys(self, obj: Any, name: str, aliases: List[str]) -> List[str]:
+        """Check the name and aliases against this registry's configuration."""
+        config = self.config
+        # Each receiving registry reads its own attribute; parents may differ.
+        attribute = config.key_attribute
+        if attribute is not None and obj is not self.cls:
+            name = _attribute_key(vars(obj), attribute, obj.__name__)
+
+        if not config.case_sensitive:
+            name = name.lower()
+            aliases = [alias.lower() for alias in aliases]
+
+        if len(set(aliases)) != len(aliases):
             raise KeyCollisionError("Cannot provide multiple aliases with same name.")
 
-        if name not in aliases_set:
-            # It may be useful to redundantly define ``name`` in ``aliases``.
-            aliases.insert(0, name)
-
-        # Validate aliases
-        for alias in aliases:
-            if "." in alias or "/" in alias:
-                raise InvalidNameError(f'Alias "{alias}" cannot contain "." or "/".')
+        # A redundant alias for the primary name is allowed.
+        keys = aliases if name in aliases else [name, *aliases]
+        for key in keys:
+            if config.split_keys and ("." in key or "/" in key):
+                raise InvalidNameError(f'Key "{key}" cannot contain "." or "/".')
             if (
-                not self.config.overwrite
-                and alias in self
-                and not _is_reimport(self[alias], obj)
+                not config.overwrite
+                and key in self
+                and (attribute is not None or not _is_reimport(self[key], obj))
             ):
-                raise KeyCollisionError(f'"{alias}" already registered to {self}')
-
-        # Register name and aliases
-        for alias in aliases:
-            # Check if should register self
-            if obj == self.cls:
-                if self.config.register_self:
-                    self[alias] = obj
-            else:
-                self[alias] = obj
-
-        # Register to parents if one of the following conditions are met:
-        #     1. This is the root ``__recursive__`` call.
-        #     2. Both this.recursive is True, and parent.recursive is True.
-        if (root or self.config.recursive) and self.cls is not None:
-            for parent_registry in self.walk_parent_registries():
-                if root or parent_registry.config.recursive:
-                    parent_registry.register(obj, name=name, aliases=aliases)
+                raise KeyCollisionError(f'"{key}" already registered to {self}')
+        return keys
 
 
 class _DictMixin:
@@ -359,8 +393,8 @@ class RegistryMeta(ABCMeta, _DictMixin):
         Parameters
         ----------
         name : str or None
-            Register to given ``name`` and skip validation checks.
-            Otherwise, auto-derive name.
+            Override the derived class name. A parent's ``key_attribute``
+            takes precedence over this override.
         aliases : str or list or None
             Additionally, register this class under these string(s).
         skip : bool
@@ -399,6 +433,11 @@ class RegistryMeta(ABCMeta, _DictMixin):
 
         # Derive registry name before updating registry config, since a classes own name is
         # subject to it's parents configuration, not its own.
+        # A missing attribute is reported during registration, so classes that
+        # are never registered (``skip=True``, children of a base class) are exempt.
+        key_attribute = registry_config.key_attribute
+        if key_attribute is not None and key_attribute in namespace:
+            name = _attribute_key(namespace, key_attribute, cls_name)
         registry_name = registry_config.format(cls_name) if name is None else name
 
         registry_config.update(config)
@@ -471,6 +510,11 @@ class RegistryDecorator(Registry, _DictMixin, skip=True):
         **config,
     ):
         """Create a Registry for decorating."""
+        if config.get("key_attribute") is not None:
+            raise TypeError(
+                "key_attribute reads a key from a class body, so it is only "
+                "supported on Registry classes."
+            )
         # overwrite the registry data so its independent
         # of the Registry object.
         self.__registry__ = _Registry(RegistryConfig(**config))
@@ -528,6 +572,12 @@ class RegistryDecorator(Registry, _DictMixin, skip=True):
 
         if aliases:
             raise ModuleAliasError
+
+        if not config.split_keys and config.recursive:
+            raise TypeError(
+                "split_keys=False cannot be combined with recursive module registration: "
+                "submodules are addressed with dotted keys. Set recursive=False."
+            )
 
         try:
             obj_file = obj.__file__

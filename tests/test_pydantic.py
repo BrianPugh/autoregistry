@@ -5,7 +5,7 @@ import pytest
 pydantic = pytest.importorskip("pydantic")
 
 from abc import abstractmethod
-from typing import Dict, List
+from typing import ClassVar, Dict, List
 
 from pydantic import ValidationError
 
@@ -468,3 +468,15 @@ def test_same_name_classes_no_key_collision():
 
     class User(BaseModel):  # noqa: F811
         id: int
+
+
+def test_key_attribute_class_variable():
+    class Document(BaseModel, key_attribute="kind"):
+        kind: ClassVar[str]
+        content: str
+
+    class Text(Document):
+        kind = "plain"
+
+    assert Document["plain"] is Text
+    assert Text(content="hello").model_dump() == {"content": "hello"}

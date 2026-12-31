@@ -69,7 +69,7 @@ when instantiating the ``Registry`` object:
 Name Override and Aliases
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 There are two special configuration values: ``name`` and ``aliases``.
-``name`` overrides the auto-derived string to register the class/function under, while
+``name`` overrides the name derived from the class or function name, while
 ``aliases`` registers *additional* string(s) to the class/function, but
 doesn't impact the auto-derived registration key.
 ``aliases`` may be a single string, or a list of strings.
@@ -77,11 +77,13 @@ doesn't impact the auto-derived registration key.
 ``name`` and ``aliases`` values are **not** subject to configured naming rules and will **not** be modified
 by configurations like ``strip_suffix``.
 Similarly, directly setting a registry element ``my_registry["myfunction"] = myfunction`` is not subject to naming rules.
+All three do follow ``case_sensitive``: in a case-insensitive registry they are stored lowercase, like derived names.
 However, values are still subject to the ``overwrite`` configuration and will raise ``KeyCollisionError`` if
 ``name`` or ``aliases`` attempts to overwrite an existing entry while ``overwrite=False``.
-Additionally, ``name`` and ``aliases`` may **not** contain a  ``.`` or a ``/`` due to :ref:`Key Splitting`.
+By default, ``.`` and ``/`` separate path components. Use ``split_keys=False`` to include them in a name or alias. See :ref:`Key Splitting`.
 
-These parameters are intended to aid developers maintain backwards compatibility as their codebase changes.
+When a parent specifies ``key_attribute``, the attribute takes precedence over
+``name``. Extra aliases still work.
 
 Inheritance
 -----------
@@ -201,6 +203,72 @@ A failed lookup will result in a ``KeyError``.
 
    # This will raise a KeyError due to the lowercase "p".
    pikachu = Pokemon["pikachu"]()
+
+
+.. _split_keys:
+
+split_keys: bool = True
+-----------------------
+If ``True``, a lookup string is split on ``.`` and ``/`` to traverse nested registries.
+With ``split_keys=False``, a lookup uses the entire string as a single key, and
+names and aliases may contain dots and slashes. They follow the registry's
+``case_sensitive`` setting. See :ref:`Key Splitting` for an example.
+
+Because the whole string is one key, such a registry does not resolve nested
+lookups from a single string; chain the lookups instead
+(``registry["parent"]["child"]`` rather than ``registry["parent.child"]``).
+
+Each parent applies its own key rules when registering a descendant, so a key
+containing a dot or slash raises ``InvalidNameError`` if it would also be
+registered to an ancestor that splits keys. Set ``split_keys=False`` on the root
+registry, or ``recursive=False`` on that ancestor.
+
+Recursively registering a module relies on dotted keys to address submodules,
+so ``split_keys=False`` with ``recursive=True`` raises ``TypeError`` when
+registering a module.
+
+
+key_attribute: Optional[str] = None
+-----------------------------------
+Set ``key_attribute`` on a registry class to use a stable identifier from
+each subclass body. The parent can declare the type without defining a value.
+
+.. code-block:: python
+
+   from typing import ClassVar
+   from autoregistry import Registry
+
+
+   class Reader(Registry, key_attribute="format_id", case_sensitive=True):
+       format_id: ClassVar[str]
+
+
+   class TextReader(Reader):
+       format_id = "TXT"
+
+
+   class MarkdownReader(TextReader):
+       format_id = "MD"
+
+
+   assert Reader["TXT"] is TextReader
+   assert Reader["MD"] is TextReader["MD"] is MarkdownReader
+
+Every registered subclass, including an abstract subclass, must assign its own key.
+An inherited value or a type annotation alone raises ``CannotDeriveNameError``.
+A subclass declared with ``skip=True`` is not registered and does not need a key.
+``key_attribute`` applies to class registries only; a decorator registry raises ``TypeError``.
+The key must be a non-empty string. Other values raise ``InvalidNameError``.
+Avoid attribute names such as ``keys`` that the registry redirects to methods.
+With the default
+``overwrite=False``, reusing a key raises ``KeyCollisionError``, even
+if a module is loaded again under another name.
+
+The attribute value bypasses class name transformations such as prefix
+stripping. Lookups respect ``case_sensitive``. Set ``split_keys=False`` to
+allow dots or slashes. Each parent registry uses its own configured
+attribute. If any parent rejects the registration, all registries keep
+their previous entries.
 
 
 regex: str = ""
@@ -337,6 +405,7 @@ recursive: bool = True
 ----------------------
 If ``True``, all subclasses will be recursively registered to their parents.
 If registering a ``module``, this means all submodules will be recursively traversed.
+Recursive module registration is not available with :ref:`split_keys=False <split_keys>`.
 
 .. code-block:: python
 

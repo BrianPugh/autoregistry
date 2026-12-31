@@ -40,6 +40,12 @@ class RegistryConfig:
     # Redirect vanilla methods that would collide with the dict-like interface.
     redirect: bool = True
 
+    # Split lookup keys on dots and slashes; if False, they are literal characters.
+    split_keys: bool = True
+
+    # Require each subclass to define its registration key in its own body.
+    key_attribute: Optional[str] = None
+
     def __post_init__(self):
         if self.regex:
             self._regex_validator = re.compile(self.regex)
@@ -61,7 +67,7 @@ class RegistryConfig:
 
     def getitem(self, registry: dict, key: str) -> Any:
         """Key/Value lookup with keysplitting and optional case-insensitivity."""
-        keys = key_split(key)
+        keys = key_split(key) if self.split_keys else [key]
         for key in keys:
             if not self.case_sensitive:
                 key = key.lower()

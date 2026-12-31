@@ -6,7 +6,7 @@ self-type overrides on ``RegistryMeta`` survive the combined
 ``PydanticRegistryMeta`` metaclass.
 """
 
-from typing import Any, Optional, assert_type
+from typing import Any, Generic, Optional, TypeVar, assert_type
 
 from pydantic import Field, PrivateAttr
 
@@ -71,3 +71,20 @@ def test_custom_init_can_forward_fields() -> None:
             super().__init__(depth=depth, **data)
 
     assert_type(Probe(3).depth, int)
+
+
+T = TypeVar("T")
+
+
+class Box(BaseModel, Generic[T]):
+    value: T
+
+
+class IntBox(Box[int]):
+    pass
+
+
+assert_type(Box[int](value=42).value, int)
+assert_type(IntBox(value=1).value, int)
+assert_type(IntBox["child"], type[IntBox])
+IntBox(value="bad")  # pyright: ignore

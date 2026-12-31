@@ -38,6 +38,18 @@ def test_defaults_functions_items():
     assert list(registry.items()) == [("foo", foo), ("bar", bar)]
 
 
+@pytest.mark.parametrize("split_keys", [True, False])
+def test_explicit_none_is_a_registered_value(split_keys):
+    registry = RegistryDecorator(split_keys=split_keys)
+    registry["empty"] = None
+
+    assert "empty" in registry
+    assert registry["empty"] is None
+    assert registry.get("empty", 10) is None
+    with pytest.raises(autoregistry.KeyCollisionError):
+        registry["empty"] = 1
+
+
 def test_defaults_functions_call():
     registry, _, _ = construct_functions()
     assert registry["foo"]("test string") == "test string"

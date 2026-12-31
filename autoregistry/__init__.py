@@ -14,6 +14,8 @@ __all__ = [
     "RegistryDecorator",
     "RegistryError",
     "RegistryMeta",
+    "RegistryView",
+    "TypedRegistry",
     "InternalError",
 ]
 
@@ -27,3 +29,4 @@ from .exceptions import (
     ModuleAliasError,
     RegistryError,
 )
+from .typed import RegistryView, TypedRegistry

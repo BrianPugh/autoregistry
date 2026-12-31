@@ -1,7 +1,6 @@
 import inspect
 import os
 from abc import ABCMeta
-from collections.abc import KeysView, ValuesView
 from functools import partial
 from inspect import ismodule
 from pathlib import Path
@@ -12,11 +11,14 @@ from typing import (
     Callable,
     Generator,
     Iterable,
+    KeysView,
     List,
     Mapping,
     Optional,
+    Tuple,
     TypeVar,
     Union,
+    ValuesView,
     cast,
     overload,
 )
@@ -298,14 +300,14 @@ class _DictMixin:
             return False
         return True
 
-    def keys(self) -> "KeysView[str]":
+    def keys(self) -> KeysView[str]:
         return self.__registry__.keys()
 
-    def values(self) -> "ValuesView[Any]":
+    def values(self) -> ValuesView[Any]:
         # Registries hold arbitrary registered objects (classes or functions).
         return self.__registry__.values()
 
-    def items(self) -> "Generator[tuple[str, Any], None, None]":
+    def items(self) -> Generator[Tuple[str, Any], None, None]:
         yield from self.__registry__.items()
 
     def get(self, key: str, default: Any = None) -> Any:

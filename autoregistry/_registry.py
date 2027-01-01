@@ -10,13 +10,11 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
-    Dict,
     Generator,
     Iterable,
     List,
     Mapping,
     Optional,
-    Set,
     TypeVar,
     Union,
     cast,
@@ -36,6 +34,9 @@ from .exceptions import (
     ModuleAliasError,
     RegistryError,
 )
+
+if TYPE_CHECKING:
+    from typing import Dict, Set
 
 DICT_METHODS = (
     "__getitem__",

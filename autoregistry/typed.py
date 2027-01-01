@@ -114,7 +114,7 @@ class TypedRegistry(_DictMixin, Generic[_T]):
         self.__registry__.register(obj, name=name, aliases=aliases)
         return obj
 
-    if TYPE_CHECKING:
+    if TYPE_CHECKING:  # pragma: no cover
         # The implementations from _DictMixin work unchanged. Only their
         # return types differ from the heterogeneous RegistryDecorator.
         def __getitem__(self, key: str) -> _T:

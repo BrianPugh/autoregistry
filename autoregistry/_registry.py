@@ -480,6 +480,12 @@ class RegistryMeta(ABCMeta, _DictMixin):
 
         return new_cls
 
+    def __bool__(cls) -> bool:
+        # Classes are normally truthy, and libraries rely on it. Without this,
+        # ``__len__`` would make an empty registry class falsy; e.g. Pydantic would
+        # ignore ``Field(default_factory=MyModel)``.
+        return True
+
     def __repr__(cls):
         try:
             return f"<{cls.__name__}: {list(cls.__registry__.keys())}>"

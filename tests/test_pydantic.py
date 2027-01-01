@@ -7,8 +7,9 @@ pydantic = pytest.importorskip("pydantic")
 from abc import abstractmethod
 from typing import Callable, ClassVar, Dict, List
 
-from pydantic import Field, ValidationError
+from pydantic import Field, PrivateAttr, ValidationError
 
+from autoregistry import Registry
 from autoregistry.pydantic import BaseModel, PydanticRegistryMeta
 
 
@@ -16,15 +17,16 @@ def test_empty_model_registry_has_a_title_and_remains_empty_after_rebuild():
     class Parent(BaseModel):
         value: int
 
-    assert not Parent
+    assert len(Parent) == 0
     assert Parent.model_json_schema()["title"] == "Parent"
     Parent.model_rebuild(force=True)
-    assert not Parent
+    assert len(Parent) == 0
 
     class Child(Parent):
         pass
 
-    assert Parent and not Child
+    assert len(Parent) == 1
+    assert len(Child) == 0
     assert Parent["child"] is Child
     assert Child.model_json_schema()["title"] == "Child"
     assert Child(value=1).value == 1
@@ -615,3 +617,61 @@ def test_dict_method_fields_do_not_warn():
         clear: int = 5
 
     assert list(Model().model_dump().values()) == [1, 2, 3, 4, 5]
+
+
+def test_frozen_model():
+    class Parent(BaseModel, frozen=True):
+        value: int = 1
+
+    class Child(Parent, frozen=True):
+        pass
+
+    assert Parent["child"] is Child
+    for model in (Parent, Child):
+        assert hash(model()) == hash(model())
+        with pytest.raises(ValidationError):
+            model().value = 2  # type: ignore[misc]
+
+
+def test_private_attributes():
+    class Parent(BaseModel):
+        _first: int = PrivateAttr(1)
+
+    class Child(Parent):
+        _second: int = PrivateAttr(2)
+
+    child = Child()
+    assert (child._first, child._second) == (1, 2)
+    assert Parent["child"] is Child
+
+
+def test_private_attributes_with_registry_mixin():
+    class Mixin(Registry):
+        pass
+
+    class Model(BaseModel, Mixin):
+        _value: int = PrivateAttr(1)
+
+    assert Model()._value == 1
+    assert list(Mixin) == ["model"]
+
+
+def test_empty_model_as_default_factory():
+    class Options(BaseModel):
+        value: int = 1
+
+    class Model(BaseModel):
+        options: Options = Field(default_factory=Options)
+
+    class Deferred(BaseModel, defer_build=True):
+        options: Options = Field(default_factory=Options)
+
+    class Plain(pydantic.BaseModel):
+        options: Options = Field(default_factory=Options)
+
+    assert len(Options) == 0
+    for model in (Model, Deferred, Plain):
+        assert model().options == Options(value=1)
+
+    Model.model_rebuild(force=True)
+    assert Model().options == Options(value=1)

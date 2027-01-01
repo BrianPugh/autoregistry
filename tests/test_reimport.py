@@ -248,7 +248,7 @@ def test_reimport_modified_file_succeeds():
                 """
             from test_base import Device
 
-            class MyDevice(Device):
+            class MyDevice(Device, aliases=["old"]):
                 version = 1
             """
             ).strip()
@@ -269,7 +269,7 @@ def test_reimport_modified_file_succeeds():
                     """
                 from test_base import Device
 
-                class MyDevice(Device):
+                class MyDevice(Device, aliases=["new"]):
                     version = 2
 
                     def new_method(self):
@@ -288,6 +288,10 @@ def test_reimport_modified_file_succeeds():
 
             # Registry points to new class
             assert module2.Device["mydevice"] is cls2
+            module2.Device.unregister("old")
+            assert module2.Device["mydevice"] is module2.Device["new"] is cls2
+            module2.Device.unregister("new")
+            assert not module2.Device
 
         finally:
             sys.path = old_path

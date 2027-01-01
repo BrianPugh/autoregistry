@@ -544,6 +544,29 @@ exception will be raised.
    assert registry["foo"]() == 2
 
 
+allow_removal: bool = True
+--------------------------
+By default, ``unregister()`` and ``clear()`` can remove entries. Once a key
+is free, it can be registered again even with ``overwrite=False``.
+
+Set ``allow_removal=False`` to make both methods raise ``RegistryError`` before
+looking up a key or changing any entries. You can still register new keys.
+The ``overwrite`` option separately controls whether you can replace an
+existing entry directly.
+
+.. code-block:: python
+
+   from autoregistry import RegistryDecorator
+
+   handlers = RegistryDecorator(overwrite=False, allow_removal=False)
+   handlers(int, name="integer", aliases=["number"])
+   handlers["text"] = str
+   # handlers.unregister("number") and handlers.clear() raise RegistryError.
+
+Subclasses inherit this option. Overriding it affects only the subclass's
+own registry and the subclasses that inherit its configuration.
+
+
 hyphen: bool = False
 --------------------
 Converts all underscores to hyphens.

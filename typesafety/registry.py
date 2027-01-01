@@ -34,6 +34,14 @@ def test_bare_registry_is_registry() -> None:
     assert_type(Registry(), Registry)
 
 
+def test_unregister() -> None:
+    registry = RegistryDecorator()
+    assert_type(registry.unregister("name"), None)
+    assert_type(Foo.unregister(name="bar"), None)
+    registry.unregister(1)  # pyright: ignore
+    Foo.unregister(1)  # pyright: ignore
+
+
 def test_class_mode_lookup_returns_subclass_type() -> None:
     # Class-mode lookups report the registry's own type (registered values are
     # subclasses), so the result is callable and yields an instance.

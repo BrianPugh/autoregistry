@@ -364,15 +364,14 @@ def test_dict_method_field_names():
 def test_all_dict_method_field_names():
     """Test that all DICT_METHODS names can be used as field names.
 
-    All Registry DICT_METHODS ('get', 'clear', 'keys', 'values', 'items') can be
-    used as Pydantic field names. The implementation properly separates user fields
-    from registry methods, keeping both functional at their appropriate levels
-    (fields on instances, methods on classes).
+    The same name can refer to a user field on instances and a registry
+    method on the class.
     """
 
     class Storage(BaseModel, snake_case=True):  # type: ignore[call-arg]
         get: str
         clear: int
+        unregister: bool
         keys: List[str]
         values: List[int]
         items: Dict[str, int]
@@ -380,6 +379,7 @@ def test_all_dict_method_field_names():
     class DiskStorage(Storage):
         get: str = "disk"
         clear: int = 1
+        unregister: bool = False
         keys: List[str] = ["a", "b"]
         values: List[int] = [1, 2]
         items: Dict[str, int] = {"x": 1}
@@ -391,6 +391,7 @@ def test_all_dict_method_field_names():
     # All fields should be accessible as instance attributes
     assert disk.get == "disk"
     assert disk.clear == 1
+    assert disk.unregister is False
     assert disk.keys == ["a", "b"]
     assert disk.values == [1, 2]
     assert disk.items == {"x": 1}
@@ -405,6 +406,8 @@ def test_all_dict_method_field_names():
     # Registry methods should still work at class level
     assert Storage.get("disk_storage") is DiskStorage  # type: ignore[misc]
     assert list(Storage.keys()) == ["disk_storage"]  # type: ignore[misc]
+    Storage.unregister("disk_storage")  # type: ignore[misc]
+    assert not Storage
 
 
 def test_non_dict_method_shadowing_warnings_still_appear():

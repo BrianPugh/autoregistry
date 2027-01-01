@@ -178,4 +178,27 @@ we may want to configure via a yaml file.
    ]
 
 
+Removing a registration
+-----------------------
+Call ``unregister(name)`` with a direct key to remove a registration and its
+aliases. The same object can have other, independent registrations.
+
+.. code-block:: python
+
+   from autoregistry import RegistryDecorator
+
+   handlers = RegistryDecorator()
+   handlers(int, name="integer", aliases=["number"])
+   handlers(int, name="count")
+   handlers.unregister("number")
+   assert list(handlers) == ["count"]
+
+If a key has been overwritten, it belongs to the new registration.
+A missing key raises ``KeyError``. Like ``clear()``, ``unregister()`` changes only
+the registry you call it on. For example, a subclass registered in both a
+parent and a grandparent remains available in the parent after removal from
+the grandparent. To remove a nested entry, call
+``registry["group"].unregister("item")`` on the nested registry itself.
+
+
 .. _abstract base class: https://docs.python.org/3/library/abc.html

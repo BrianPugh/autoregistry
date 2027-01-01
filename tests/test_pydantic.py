@@ -4,6 +4,7 @@ import pytest
 
 pydantic = pytest.importorskip("pydantic")
 
+import asyncio
 from abc import abstractmethod
 from typing import Callable, ClassVar, Dict, List
 
@@ -674,3 +675,42 @@ def test_empty_model_registries_are_falsy():
 
     assert Parent
     assert not Child
+
+
+def test_empty_registries_are_falsy_in_init_subclass():
+    seen = []
+
+    class Parent(BaseModel):
+        def __init_subclass__(cls, **kwargs):
+            super().__init_subclass__(**kwargs)
+            seen.append(bool(cls))
+
+            if cls.__name__ == "Child":
+
+                class Nested(BaseModel, frozen=True):
+                    pass
+
+                seen.append(bool(Nested))
+
+    class Child(Parent):
+        _value: int = PrivateAttr(1)
+
+    assert seen == [False, False]
+
+
+def test_tasks_started_by_subclass_hooks_see_empty_registries_as_falsy():
+    seen = []
+
+    class Parent(BaseModel):
+        @classmethod
+        def __pydantic_init_subclass__(cls, **kwargs):
+            asyncio.get_running_loop().call_soon(lambda: seen.append(bool(cls)))
+
+    async def main():
+        class Child(Parent):
+            pass
+
+        await asyncio.sleep(0)
+
+    asyncio.run(main())
+    assert seen == [False]

@@ -67,6 +67,14 @@ class _FieldDescriptor(MethodDescriptor):
         return super().__get__(obj, objtype)
 
 
+class _ModelRegistryMeta(RegistryMeta):
+    """Restore normal truthiness for ``__init_subclass__`` hooks."""
+
+    def __new__(mcs, *args, **kwargs):  # noqa: N804
+        with _force_truthy(False):
+            return super().__new__(mcs, *args, **kwargs)
+
+
 # mypy only honors ``dataclass_transform`` when it is referenced by its canonical
 # name, so this alias applies the transform for pyright while hiding it from mypy.
 # pydantic's mypy plugin only neutralizes the transform on pydantic's own
@@ -78,7 +86,7 @@ _pyright_dataclass_transform = dataclass_transform
 @_pyright_dataclass_transform(
     kw_only_default=True, field_specifiers=(Field, PrivateAttr)
 )
-class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
+class PydanticRegistryMeta(PydanticBaseModelMetaclass, _ModelRegistryMeta):
     """Metaclass that combines Pydantic's ModelMetaclass with AutoRegistry's RegistryMeta."""
 
     _method_descriptor = _FieldDescriptor
@@ -93,11 +101,8 @@ class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
                     category=UserWarning,
                 )
             # Pydantic truth-tests base classes when resolving the inheritance order.
-            token = _force_truthy.set(True)
-            try:
+            with _force_truthy(True):
                 return super().__new__(mcs, cls_name, bases, namespace, **kwargs)
-            finally:
-                _force_truthy.reset(token)
 
 
 for _name in DICT_METHODS:

@@ -6,13 +6,7 @@ from pydantic import BaseModel as PydanticBaseModel
 from pydantic import Field, PrivateAttr
 from typing_extensions import dataclass_transform
 
-from ._registry import (
-    DICT_METHODS,
-    MethodDescriptor,
-    Registry,
-    RegistryMeta,
-    _force_truthy,
-)
+from ._registry import DICT_METHODS, MethodDescriptor, Registry, RegistryMeta
 
 if TYPE_CHECKING:
     # ``type(PydanticBaseModel)`` is opaque to static type checkers (mypy
@@ -67,20 +61,6 @@ class _FieldDescriptor(MethodDescriptor):
         return super().__get__(obj, objtype)
 
 
-class _ModelRegistryMeta(RegistryMeta):
-    """Create the class object with normal registry truthiness.
-
-    ``PydanticRegistryMeta`` makes empty registries truthy while Pydantic's metaclass
-    runs. That metaclass calls this one to create the class object, which also runs the
-    user's ``__init_subclass__`` hooks. Those hooks should see an empty registry as
-    falsy, so the override is switched off for this step.
-    """
-
-    def __new__(mcs, *args, **kwargs):  # noqa: N804
-        with _force_truthy(False):
-            return super().__new__(mcs, *args, **kwargs)
-
-
 # mypy only honors ``dataclass_transform`` when it is referenced by its canonical
 # name, so this alias applies the transform for pyright while hiding it from mypy.
 # pydantic's mypy plugin only neutralizes the transform on pydantic's own
@@ -92,7 +72,7 @@ _pyright_dataclass_transform = dataclass_transform
 @_pyright_dataclass_transform(
     kw_only_default=True, field_specifiers=(Field, PrivateAttr)
 )
-class PydanticRegistryMeta(PydanticBaseModelMetaclass, _ModelRegistryMeta):
+class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
     """Metaclass that combines Pydantic's ModelMetaclass with AutoRegistry's RegistryMeta."""
 
     _method_descriptor = _FieldDescriptor
@@ -106,10 +86,7 @@ class PydanticRegistryMeta(PydanticBaseModelMetaclass, _ModelRegistryMeta):
                     message=rf'Field name "{method_name}" .* shadows an attribute in parent',
                     category=UserWarning,
                 )
-            # Pydantic does ``if not candidate`` on base classes when resolving the
-            # inheritance order, which mistakes an empty registry for ``None``.
-            with _force_truthy(True):
-                return super().__new__(mcs, cls_name, bases, namespace, **kwargs)
+            return super().__new__(mcs, cls_name, bases, namespace, **kwargs)
 
 
 for _name in DICT_METHODS:

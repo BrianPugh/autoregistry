@@ -4,7 +4,6 @@ import pytest
 
 pydantic = pytest.importorskip("pydantic")
 
-import asyncio
 from abc import abstractmethod
 from typing import Callable, ClassVar, Dict, List
 
@@ -18,15 +17,16 @@ def test_empty_model_registry_has_a_title_and_remains_empty_after_rebuild():
     class Parent(BaseModel):
         value: int
 
-    assert not Parent
+    assert len(Parent) == 0
     assert Parent.model_json_schema()["title"] == "Parent"
     Parent.model_rebuild(force=True)
-    assert not Parent
+    assert len(Parent) == 0
 
     class Child(Parent):
         pass
 
-    assert Parent and not Child
+    assert len(Parent) == 1
+    assert len(Child) == 0
     assert Parent["child"] is Child
     assert Child.model_json_schema()["title"] == "Child"
     assert Child(value=1).value == 1
@@ -656,61 +656,22 @@ def test_private_attributes_with_registry_mixin():
     assert list(Mixin) == ["model"]
 
 
-def test_empty_model_registries_are_falsy():
-    class Parent(BaseModel):
-        pass
+def test_empty_model_as_default_factory():
+    class Options(BaseModel):
+        value: int = 1
 
-    assert not BaseModel
-    assert not Parent
+    class Model(BaseModel):
+        options: Options = Field(default_factory=Options)
 
-    with pytest.raises(pydantic.PydanticUserError):
+    class Deferred(BaseModel, defer_build=True):
+        options: Options = Field(default_factory=Options)
 
-        class Invalid(BaseModel):
-            value = 1
+    class Plain(pydantic.BaseModel):
+        options: Options = Field(default_factory=Options)
 
-    assert not Parent
+    assert len(Options) == 0
+    for model in (Model, Deferred, Plain):
+        assert model().options == Options(value=1)
 
-    class Child(Parent):
-        pass
-
-    assert Parent
-    assert not Child
-
-
-def test_empty_registries_are_falsy_in_init_subclass():
-    seen = []
-
-    class Parent(BaseModel):
-        def __init_subclass__(cls, **kwargs):
-            super().__init_subclass__(**kwargs)
-            seen.append(bool(cls))
-
-            if cls.__name__ == "Child":
-
-                class Nested(BaseModel, frozen=True):
-                    pass
-
-                seen.append(bool(Nested))
-
-    class Child(Parent):
-        _value: int = PrivateAttr(1)
-
-    assert seen == [False, False]
-
-
-def test_tasks_started_by_subclass_hooks_see_empty_registries_as_falsy():
-    seen = []
-
-    class Parent(BaseModel):
-        @classmethod
-        def __pydantic_init_subclass__(cls, **kwargs):
-            asyncio.get_running_loop().call_soon(lambda: seen.append(bool(cls)))
-
-    async def main():
-        class Child(Parent):
-            pass
-
-        await asyncio.sleep(0)
-
-    asyncio.run(main())
-    assert seen == [False]
+    Model.model_rebuild(force=True)
+    assert Model().options == Options(value=1)

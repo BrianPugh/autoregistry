@@ -422,3 +422,19 @@ def test_dict_method_override_clear():
     assert Base.clear() is None  # pyright: ignore[reportCallIssue]
     base = Base()
     assert base.clear() == 5
+
+
+def test_registry_classes_are_truthy_when_empty():
+    class Base(Registry):
+        pass
+
+    assert Registry
+    assert Base
+    assert len(Base) == 0
+
+
+def test_registry_objects_are_falsy_when_empty():
+    registry = Registry()
+    assert not registry
+    registry["key"] = 1
+    assert registry

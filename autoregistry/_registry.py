@@ -1,9 +1,7 @@
 import inspect
 import os
-import threading
 from abc import ABCMeta
 from collections.abc import KeysView, ValuesView
-from contextlib import contextmanager
 from functools import partial
 from inspect import ismodule
 from pathlib import Path
@@ -36,30 +34,6 @@ from .exceptions import (
     ModuleAliasError,
     RegistryError,
 )
-
-
-class _Truthiness(threading.local):
-    # Thread-local because asyncio tasks would inherit and keep a ``ContextVar``.
-    forced = False
-
-
-_truthiness = _Truthiness()
-
-
-@contextmanager
-def _force_truthy(forced: bool) -> Generator[None, None, None]:
-    """Set whether empty registry classes are truthy in this thread.
-
-    An empty registry is falsy, like an empty dictionary. Libraries that truth-test
-    classes to check for ``None`` need registry classes to be temporarily truthy.
-    """
-    previous = _truthiness.forced
-    _truthiness.forced = forced
-    try:
-        yield
-    finally:
-        _truthiness.forced = previous
-
 
 DICT_METHODS = (
     "__getitem__",
@@ -507,7 +481,10 @@ class RegistryMeta(ABCMeta, _DictMixin):
         return new_cls
 
     def __bool__(cls) -> bool:
-        return _truthiness.forced or len(cls) > 0
+        # Classes are normally truthy, and libraries rely on it. Without this,
+        # ``__len__`` would make an empty registry class falsy; e.g. Pydantic would
+        # ignore ``Field(default_factory=MyModel)``.
+        return True
 
     def __repr__(cls):
         try:

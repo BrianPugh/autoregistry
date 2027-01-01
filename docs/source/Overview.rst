@@ -58,6 +58,16 @@ Unlike a dictionary, the queries are, by default, case-insensitive:
    >>> "PIKACHU" in Pokemon
    True
 
+A registry **class** is always truthy, like any other class, even when nothing is registered to it.
+Use ``len`` to check if it's empty:
+
+.. code-block:: pycon
+
+   >>> bool(Pikachu)
+   True
+   >>> len(Pikachu)
+   0
+
 If an unregistered string is queried, a ``KeyError`` will be raised.
 You can also use the ``get`` method to handle missing-key queries.
 If the provided ``default`` argument is a string, a lookup will be performed.
@@ -124,6 +134,8 @@ registered functions. The keys are derived from the function names.
    ['foo', 'bar', 'baz']
    >>> my_registry["foo"](7)
    7
+
+Like a dictionary, a registry **object** is falsy when it's empty.
 
 You can also pass in an object or a list of objects at registry creation:
 

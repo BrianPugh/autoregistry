@@ -68,7 +68,13 @@ class _FieldDescriptor(MethodDescriptor):
 
 
 class _ModelRegistryMeta(RegistryMeta):
-    """Restore normal truthiness for ``__init_subclass__`` hooks."""
+    """Create the class object with normal registry truthiness.
+
+    ``PydanticRegistryMeta`` makes empty registries truthy while Pydantic's metaclass
+    runs. That metaclass calls this one to create the class object, which also runs the
+    user's ``__init_subclass__`` hooks. Those hooks should see an empty registry as
+    falsy, so the override is switched off for this step.
+    """
 
     def __new__(mcs, *args, **kwargs):  # noqa: N804
         with _force_truthy(False):
@@ -100,7 +106,8 @@ class PydanticRegistryMeta(PydanticBaseModelMetaclass, _ModelRegistryMeta):
                     message=rf'Field name "{method_name}" .* shadows an attribute in parent',
                     category=UserWarning,
                 )
-            # Pydantic truth-tests base classes when resolving the inheritance order.
+            # Pydantic does ``if not candidate`` on base classes when resolving the
+            # inheritance order, which mistakes an empty registry for ``None``.
             with _force_truthy(True):
                 return super().__new__(mcs, cls_name, bases, namespace, **kwargs)
 

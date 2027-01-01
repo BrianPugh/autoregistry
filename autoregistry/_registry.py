@@ -343,6 +343,9 @@ class MethodDescriptor:
 class RegistryMeta(ABCMeta, _DictMixin):
     __registry__: _Registry
 
+    # Wraps class body attributes that collide with the dict-like interface.
+    _method_descriptor = MethodDescriptor
+
     if TYPE_CHECKING:
         # Class-mode lookups (e.g. ``MyRegistry["name"]``) resolve here, on the
         # metaclass. The registered values are always subclasses of the registry
@@ -432,6 +435,7 @@ class RegistryMeta(ABCMeta, _DictMixin):
                     RegistryConfig(**config), base=base
                 )
                 new_cls = super().__new__(cls, cls_name, bases, namespace)
+                new_cls.__registry__.cls = new_cls
                 return new_cls
 
         # Derive registry name before updating registry config, since a classes own name is
@@ -454,7 +458,7 @@ class RegistryMeta(ABCMeta, _DictMixin):
                 if method_name in namespace and not isinstance(
                     namespace[method_name], (staticmethod, classmethod)
                 ):
-                    namespace[method_name] = MethodDescriptor(
+                    namespace[method_name] = cls._method_descriptor(
                         namespace[method_name], getattr(cls, method_name)
                     )
 

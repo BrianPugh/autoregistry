@@ -227,6 +227,9 @@ Recursively registering a module relies on dotted keys to address submodules,
 so ``split_keys=False`` with ``recursive=True`` raises ``TypeError`` when
 registering a module.
 
+:ref:`TypedRegistry <typed_registries>` always treats dots and slashes as
+literal parts of a key and does not accept the ``split_keys`` option.
+
 
 key_attribute: Optional[str] = None
 -----------------------------------

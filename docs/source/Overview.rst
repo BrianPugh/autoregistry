@@ -145,6 +145,8 @@ You can also pass in an object or a list of objects at registry creation:
        pass
 
 
+.. _typed_registries:
+
 Typed registries
 ^^^^^^^^^^^^^^^^
 
@@ -178,9 +180,13 @@ accepted by each handler.
    assert run(handlers) == 4
 
 A type checker verifies the entries. At runtime, the registry stores the
-original objects. A module counts as one entry and dots and slashes are
-always literal parts of a key. A string default passed to ``get`` names a
-fallback key, just as in ``Registry``.
+original objects. A module counts as one entry. A string default passed to
+``get`` names a fallback key, just as in ``Registry``.
+
+``TypedRegistry[T]`` always uses :ref:`split_keys=False <split_keys>`.
+Dots and slashes are literal parts of a key, so a successful ``registry[key]``
+lookup returns a registered value of type ``T``. Passing ``split_keys`` to the
+constructor raises ``TypeError``, even if the value is ``False``.
 
 ``RegistryView[T]`` exposes the lookup methods to type checkers without
 exposing registration or ``clear``. It also accepts class registries, for

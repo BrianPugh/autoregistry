@@ -254,13 +254,19 @@ class _Registry(dict):
                     registry._alias_groups[key] = group
                 registry[key] = obj
 
+    def _check_removal(self) -> None:
+        if not self.config.allow_removal:
+            raise RegistryError("Cannot remove entries with allow_removal=False.")
+
     def unregister(self, name: str) -> None:
+        self._check_removal()
         key = name if self.config.case_sensitive else name.lower()
         for member in self._alias_groups.get(key, (key,)):
             del self[member]
             self._alias_groups.pop(member, None)
 
     def clear(self) -> None:
+        self._check_removal()
         self._alias_groups.clear()
         super().clear()
 
@@ -350,12 +356,21 @@ class _DictMixin:
 
         Raises
         ------
+        RegistryError
+            If ``allow_removal=False``. This check precedes the key lookup.
         KeyError
             If the name is not a direct key of this registry.
         """
         self.__registry__.unregister(name)
 
-    def clear(self):
+    def clear(self) -> None:
+        """Remove all local registrations and their aliases.
+
+        Raises
+        ------
+        RegistryError
+            If ``allow_removal=False``.
+        """
         self.__registry__.clear()
 
 

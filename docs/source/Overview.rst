@@ -194,7 +194,10 @@ aliases. The same object can have other, independent registrations.
    assert list(handlers) == ["count"]
 
 If a key has been overwritten, it belongs to the new registration.
-A missing key raises ``KeyError``. Like ``clear()``, ``unregister()`` changes only
+By default, a missing key raises ``KeyError``. With ``allow_removal=False``,
+both ``unregister()`` and ``clear()`` raise ``RegistryError`` before any lookup.
+
+Like ``clear()``, ``unregister()`` changes only
 the registry you call it on. For example, a subclass registered in both a
 parent and a grandparent remains available in the parent after removal from
 the grandparent. To remove a nested entry, call

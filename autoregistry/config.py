@@ -46,6 +46,9 @@ class RegistryConfig:
     # Require each subclass to define its registration key in its own body.
     key_attribute: Optional[str] = None
 
+    # Allow unregister() and clear() independently of overwrite.
+    allow_removal: bool = True
+
     def __post_init__(self):
         if self.regex:
             self._regex_validator = re.compile(self.regex)

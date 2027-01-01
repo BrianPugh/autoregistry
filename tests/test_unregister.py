@@ -2,7 +2,60 @@
 
 import pytest
 
-from autoregistry import KeyCollisionError, Registry, RegistryDecorator, RegistryMeta
+from autoregistry import (
+    KeyCollisionError,
+    Registry,
+    RegistryDecorator,
+    RegistryError,
+    RegistryMeta,
+)
+
+
+def test_disabling_removal_keeps_names_and_aliases_reserved():
+    registry = RegistryDecorator(allow_removal=False)
+    registry(1, name="main", aliases=["alias"])
+
+    for key in ("main", "ALIAS", "missing"):
+        with pytest.raises(RegistryError, match="allow_removal"):
+            registry.unregister(key)
+    with pytest.raises(RegistryError, match="allow_removal"):
+        registry.clear()
+
+    with pytest.raises(KeyCollisionError):
+        registry["alias"] = 2
+    registry["new"] = 3
+    assert dict(registry.items()) == {"main": 1, "alias": 1, "new": 3}
+
+
+def test_overwrite_is_independent_of_removal():
+    registry = RegistryDecorator(overwrite=True, allow_removal=False)
+    registry["key"] = 1
+    registry["key"] = 2
+    with pytest.raises(RegistryError):
+        registry.unregister("key")
+    assert registry["key"] == 2
+
+
+def test_subclass_can_override_removal_for_its_own_registry():
+    class Root(Registry, allow_removal=False):
+        pass
+
+    class Parent(Root):
+        pass
+
+    class Child(Parent, allow_removal=True):
+        pass
+
+    class Leaf(Child):
+        pass
+
+    Child.unregister("leaf")
+    assert not Child
+    with pytest.raises(RegistryError):
+        Parent.unregister("leaf")
+    with pytest.raises(RegistryError):
+        Root.clear()
+    assert Root["leaf"] is Parent["leaf"] is Leaf
 
 
 @pytest.mark.parametrize("name", ["main", "SECOND", "third"])

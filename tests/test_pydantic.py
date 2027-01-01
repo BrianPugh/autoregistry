@@ -5,11 +5,11 @@ import pytest
 pydantic = pytest.importorskip("pydantic")
 
 from abc import abstractmethod
-from typing import ClassVar, Dict, List
+from typing import Callable, ClassVar, Dict, List
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
-from autoregistry.pydantic import BaseModel
+from autoregistry.pydantic import BaseModel, PydanticRegistryMeta
 
 
 def test_empty_model_registry_has_a_title_and_remains_empty_after_rebuild():
@@ -310,13 +310,8 @@ def test_dict_method_field_names():
     """Test that user fields with DICT_METHODS names work correctly.
 
     Users can define Pydantic fields with names that match Registry's DICT_METHODS
-    (keys, values, items, get, clear). The PydanticRegistryMeta metaclass properly
-    handles this by:
-    1. Suppressing misleading Pydantic warnings during class creation
-    2. Cleaning up conflicting method defaults from model_fields
-    3. Rebuilding the Pydantic schema with correct user field definitions
-
-    Result: Fields work on instances, methods work on classes - no conflicts.
+    (keys, values, items, get, clear). Fields work on instances, and registry
+    methods work on classes.
     """
 
     class Config(BaseModel, snake_case=True):  # type: ignore[call-arg]
@@ -498,3 +493,125 @@ def test_key_attribute_class_variable():
 
     assert Document["plain"] is Text
     assert Text(content="hello").model_dump() == {"content": "hello"}
+
+
+def test_dict_method_fields_are_inherited():
+    class Page(BaseModel):
+        items: List[int]
+        keys: int = 7
+        get: List[int] = Field(default_factory=lambda: [9], description="Get.")
+        values: int = Field(alias="vals")
+
+    class Child(Page):
+        pass
+
+    class Grandchild(Child):
+        keys: int = 8
+
+    data = {"items": [1, "2"], "vals": 3}
+    expected = {"items": [1, 2], "keys": 7, "get": [9], "values": 3}
+    assert Child.model_validate(data).model_dump() == expected
+    assert Grandchild.model_validate(data).model_dump() == {**expected, "keys": 8}
+    assert Child.model_fields["get"].description == "Get."
+
+    with pytest.raises(ValidationError):
+        Child.model_validate({"vals": 3})
+    with pytest.raises(ValidationError):
+        Child.model_validate({"items": ["bad"], "vals": 3})
+
+    assert list(Page.keys()) == ["child", "grandchild"]  # type: ignore[misc]
+    assert Page.get("child") is Child  # type: ignore[misc]
+
+
+def test_dict_method_field_options():
+    class Model(BaseModel):
+        items: List[int] = Field(alias="entries", min_length=1)
+
+    assert Model.model_validate({"entries": [1]}).model_dump() == {"items": [1]}
+    with pytest.raises(ValidationError):
+        Model.model_validate({"entries": []})
+    with pytest.raises(ValidationError):
+        Model.model_validate({})
+
+
+def test_dict_method_field_with_callable_value():
+    class Model(BaseModel):
+        get: Callable = len
+
+    assert Model().get is len
+    assert Model(get=print).get is print
+
+
+def test_dict_method_field_shadows_inherited_method():
+    class Parent(BaseModel):
+        def get(self):
+            return "user"
+
+    class Child(Parent):
+        get: int  # type: ignore[assignment]
+
+    assert Parent().get() == "user"
+    assert Child.model_validate({"get": 3}).get == 3
+    with pytest.raises(ValidationError):
+        Child.model_validate({})
+    assert Parent.get("child") is Child  # type: ignore[arg-type]
+
+
+def test_forward_reference_to_a_later_model():
+    class Parent(BaseModel):
+        items: List["Item"]
+
+    assert list(Parent.keys()) == []  # type: ignore[misc]
+
+    class Item(BaseModel):
+        value: int
+
+    Parent.model_rebuild()
+    parent = Parent.model_validate({"items": [{"value": "1"}]})
+    assert parent.items == [Item(value=1)]
+
+
+def test_registry_methods_in_subclass_hooks():
+    seen = []
+
+    class Parent(BaseModel):
+        items: int = 1
+
+        def __init_subclass__(cls, **kwargs):
+            super().__init_subclass__(**kwargs)
+            seen.append((list(Parent.keys()), cls.get("missing")))
+
+        @classmethod
+        def __pydantic_init_subclass__(cls, **kwargs):
+            seen.append((list(Parent.keys()), list(cls.items())))  # type: ignore[operator]
+
+    class Child(Parent):
+        pass
+
+    assert seen == [([], None), (["child"], [])]
+
+
+def test_dict_method_field_on_model_without_registry_parent():
+    class Parent(pydantic.BaseModel, metaclass=PydanticRegistryMeta):
+        items: int
+
+    class Child(Parent):
+        pass
+
+    for model in (Parent, Child):
+        assert model.model_validate({"items": 1}).model_dump() == {"items": 1}
+        with pytest.raises(ValidationError):
+            model.model_validate({})
+    assert list(Parent.keys()) == ["child"]
+
+
+@pytest.mark.filterwarnings("error")
+def test_dict_method_fields_do_not_warn():
+    class Model(BaseModel):
+        keys: int = 1
+        values: int = 2
+        items: int = 3
+        get: int = 4
+        clear: int = 5
+
+    assert list(Model().model_dump().values()) == [1, 2, 3, 4, 5]

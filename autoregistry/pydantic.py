@@ -6,7 +6,13 @@ from pydantic import BaseModel as PydanticBaseModel
 from pydantic import Field, PrivateAttr
 from typing_extensions import dataclass_transform
 
-from ._registry import DICT_METHODS, MethodDescriptor, Registry, RegistryMeta
+from ._registry import (
+    DICT_METHODS,
+    MethodDescriptor,
+    Registry,
+    RegistryMeta,
+    _force_truthy,
+)
 
 if TYPE_CHECKING:
     # ``type(PydanticBaseModel)`` is opaque to static type checkers (mypy
@@ -86,7 +92,12 @@ class PydanticRegistryMeta(PydanticBaseModelMetaclass, RegistryMeta):
                     message=rf'Field name "{method_name}" .* shadows an attribute in parent',
                     category=UserWarning,
                 )
-            return super().__new__(mcs, cls_name, bases, namespace, **kwargs)
+            # Pydantic truth-tests base classes when resolving the inheritance order.
+            token = _force_truthy.set(True)
+            try:
+                return super().__new__(mcs, cls_name, bases, namespace, **kwargs)
+            finally:
+                _force_truthy.reset(token)
 
 
 for _name in DICT_METHODS:

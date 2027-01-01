@@ -2,6 +2,7 @@ import inspect
 import os
 from abc import ABCMeta
 from collections.abc import KeysView, ValuesView
+from contextvars import ContextVar
 from functools import partial
 from inspect import ismodule
 from pathlib import Path
@@ -34,6 +35,10 @@ from .exceptions import (
     ModuleAliasError,
     RegistryError,
 )
+
+# An empty registry is falsy, like an empty dictionary. Libraries that truth-test
+# classes to check for ``None`` need registry classes to be temporarily truthy.
+_force_truthy = ContextVar("_force_truthy", default=False)
 
 DICT_METHODS = (
     "__getitem__",
@@ -479,6 +484,9 @@ class RegistryMeta(ABCMeta, _DictMixin):
         )
 
         return new_cls
+
+    def __bool__(cls) -> bool:
+        return _force_truthy.get() or len(cls) > 0
 
     def __repr__(cls):
         try:

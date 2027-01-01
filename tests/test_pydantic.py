@@ -7,8 +7,9 @@ pydantic = pytest.importorskip("pydantic")
 from abc import abstractmethod
 from typing import Callable, ClassVar, Dict, List
 
-from pydantic import Field, ValidationError
+from pydantic import Field, PrivateAttr, ValidationError
 
+from autoregistry import Registry
 from autoregistry.pydantic import BaseModel, PydanticRegistryMeta
 
 
@@ -615,3 +616,61 @@ def test_dict_method_fields_do_not_warn():
         clear: int = 5
 
     assert list(Model().model_dump().values()) == [1, 2, 3, 4, 5]
+
+
+def test_frozen_model():
+    class Parent(BaseModel, frozen=True):
+        value: int = 1
+
+    class Child(Parent, frozen=True):
+        pass
+
+    assert Parent["child"] is Child
+    for model in (Parent, Child):
+        assert hash(model()) == hash(model())
+        with pytest.raises(ValidationError):
+            model().value = 2  # type: ignore[misc]
+
+
+def test_private_attributes():
+    class Parent(BaseModel):
+        _first: int = PrivateAttr(1)
+
+    class Child(Parent):
+        _second: int = PrivateAttr(2)
+
+    child = Child()
+    assert (child._first, child._second) == (1, 2)
+    assert Parent["child"] is Child
+
+
+def test_private_attributes_with_registry_mixin():
+    class Mixin(Registry):
+        pass
+
+    class Model(BaseModel, Mixin):
+        _value: int = PrivateAttr(1)
+
+    assert Model()._value == 1
+    assert list(Mixin) == ["model"]
+
+
+def test_empty_model_registries_are_falsy():
+    class Parent(BaseModel):
+        pass
+
+    assert not BaseModel
+    assert not Parent
+
+    with pytest.raises(pydantic.PydanticUserError):
+
+        class Invalid(BaseModel):
+            value = 1
+
+    assert not Parent
+
+    class Child(Parent):
+        pass
+
+    assert Parent
+    assert not Child

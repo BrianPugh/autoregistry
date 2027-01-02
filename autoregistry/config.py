@@ -1,10 +1,36 @@
 import dataclasses
 import re
+import sys
 from dataclasses import asdict, dataclass
-from typing import Any, Callable, Dict, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, TypedDict
 
 from .exceptions import InvalidNameError
 from .regex import hyphenate, key_split, to_snake_case
+
+if sys.version_info >= (3, 11):
+    from typing import Unpack as _Unpack
+elif TYPE_CHECKING:
+    from typing_extensions import Unpack as _Unpack
+else:
+    # Keep runtime annotation inspection available without a backport.
+    class _Unpack:
+        def __class_getitem__(cls, options: type) -> Any:
+            return Any
+
+
+class EntryOptions(TypedDict, total=False):
+    """Naming and collision options shared by all registries."""
+
+    case_sensitive: bool
+    prefix: str
+    suffix: str
+    strip_prefix: bool
+    strip_suffix: bool
+    regex: str
+    snake_case: bool
+    hyphen: bool
+    transform: Optional[Callable[[str], str]]
+    overwrite: bool
 
 
 @dataclass

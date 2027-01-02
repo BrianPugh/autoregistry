@@ -1,6 +1,6 @@
 Overview
 ========
-All of AutoRegistry's functionality comes from the ``Registry`` class.
+Use ``Registry`` for classes and decorators, or ``TypedRegistry`` for entries of a single type.
 
 .. code-block:: python
 
@@ -144,6 +144,54 @@ You can also pass in an object or a list of objects at registry creation:
    def baz():
        pass
 
+
+.. _typed_registries:
+
+Typed registries
+^^^^^^^^^^^^^^^^
+
+Use ``TypedRegistry[T]`` to check registrations and lookups against a shared
+type. For example, a callable protocol can specify the keyword arguments
+accepted by each handler.
+
+.. code-block:: python
+
+   from typing import Protocol
+
+   from autoregistry import RegistryView, TypedRegistry
+
+
+   class Handler(Protocol):
+       def __call__(self, path: str) -> int: ...
+
+
+   handlers = TypedRegistry[Handler]()
+
+
+   @handlers(name="example.org")
+   def size(path: str) -> int:
+       return len(path)
+
+
+   def run(registry: RegistryView[Handler]) -> int:
+       return registry["example.org"](path="file")
+
+
+   assert run(handlers) == 4
+
+A type checker verifies the entries. At runtime, the registry stores the
+original objects. A module counts as one entry. A string default passed to
+``get`` names a fallback key, just as in ``Registry``.
+
+``TypedRegistry[T]`` always uses :ref:`split_keys=False <split_keys>`.
+Dots and slashes are literal parts of a key, so a successful ``registry[key]``
+lookup returns a registered value of type ``T``. Passing ``split_keys`` to the
+constructor raises ``TypeError``, even if the value is ``False``.
+
+``RegistryView[T]`` exposes the lookup methods to type checkers without
+exposing registration or ``clear``. It also accepts class registries, for
+example ``RegistryView[Type[Pokemon]]``. Passing a registry through this
+interface does not copy or freeze it.
 
 Module
 ^^^^^^
